@@ -1,6 +1,7 @@
 """StockPilot AI Streamlit entry point with persistent accessible theme."""
 from __future__ import annotations
 
+import base64
 import os
 import sys
 from pathlib import Path
@@ -12,9 +13,12 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path("/tmp") / "mpl"))
 
 import streamlit as st
 
+BRAND_ICON_PATH = ROOT / "dashboard" / "assets" / "stockpilot_ai_icon.png"
+BRAND_ICON_DATA = base64.b64encode(BRAND_ICON_PATH.read_bytes()).decode("ascii")
+
 st.set_page_config(
     page_title="StockPilot AI",
-    page_icon=":material/inventory_2:",
+    page_icon=str(BRAND_ICON_PATH),
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -28,24 +32,8 @@ st.markdown("""
  --sp-red:#dc454f; --sp-purple:#8550d7;
 }
 html,body,[data-testid="stAppViewContainer"]{background:var(--sp-bg);color:var(--sp-ink);}
-/* Keep Streamlit toolbar above the application content */
-[data-testid="stHeader"] {
-    background: #f6f8fc !important;
-    z-index: 999 !important;
-}
-
-/* Prevent dashboard content from appearing underneath the toolbar */
-[data-testid="stMainBlockContainer"] {
-    max-width: 1800px;
-    padding: 4.5rem 1.35rem 2rem !important;
-    position: relative;
-    z-index: 1;
-}
-
-/* Keep the page background consistent */
-[data-testid="stAppViewContainer"] {
-    background: #f6f8fc;
-}
+[data-testid="stHeader"]{background:#f6f8fc!important;z-index:999!important;}
+[data-testid="stMainBlockContainer"]{max-width:1800px;padding:4.5rem 1.35rem 2rem!important;position:relative;z-index:1;}
 [data-testid="stSidebar"]{background:linear-gradient(180deg,#0c192a 0%,#132942 100%);border-right:1px solid #203650;}
 [data-testid="stSidebar"]>div:first-child{padding:1rem .8rem 1.2rem;}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#d5dfec;}
@@ -73,10 +61,19 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 .stButton button[kind="primary"],[data-testid="stFormSubmitButton"] button[kind="primary"]{background:var(--sp-blue);border-color:var(--sp-blue);}
 [data-testid="stTabs"] button[aria-selected="true"]{color:var(--sp-blue);border-bottom-color:var(--sp-blue);}
 [data-testid="stAlert"]{border-radius:12px;}
-.sp-brand{display:flex;align-items:center;gap:10px;padding:.25rem .2rem 1.15rem;}
-.sp-brand-mark{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#19d3c3,#397df4);color:#082039;display:flex;align-items:center;justify-content:center;font-size:21px;font-weight:900;}
-.sp-brand-name{color:#fff;font-size:1.08rem;font-weight:850;line-height:1.1;}
-.sp-brand-sub{color:#d0dbea;font-size:.72rem;margin-top:4px;}
+
+/* StockPilot AI brand lockup */
+.sp-brand{display:flex;align-items:center;gap:12px;padding:.3rem .2rem 1.15rem;}
+.sp-brand-mark{
+ width:58px;height:58px;min-width:58px;border-radius:16px;overflow:hidden;
+ background:#07152f;display:flex;align-items:center;justify-content:center;
+ box-shadow:0 5px 18px rgba(23,160,220,.2),0 0 0 1px rgba(71,190,255,.22);
+}
+.sp-brand-mark img{width:100%;height:100%;object-fit:cover;display:block;}
+.sp-brand-copy{min-width:0;}
+.sp-brand-name{color:#fff;font-size:1.13rem;font-weight:900;line-height:1.1;letter-spacing:-.025em;}
+.sp-brand-name .sp-ai{color:#21d4e8;}
+.sp-brand-sub{color:#c4d2e2;font-size:.72rem;line-height:1.35;margin-top:5px;}
 .sp-nav-label{color:#b4c5d9;font-size:.72rem;font-weight:800;letter-spacing:.11em;margin:.4rem .2rem .45rem;}
 .sp-sidebar-note{color:#b4c5d9;font-size:.74rem;line-height:1.6;border-top:1px solid #40516a;padding-top:.9rem;margin-top:1rem;}
 .sp-title{font-size:2rem;font-weight:900;letter-spacing:-.04em;color:#0b1729;line-height:1.12;}
@@ -103,41 +100,6 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 .sp-status-name{font-size:.75rem;font-weight:750;color:#142238;}
 .sp-status-state{font-size:.71rem;color:#087a4b;font-weight:650;}
 @media(max-width:950px){[data-testid="stMainBlockContainer"]{padding:.75rem}.sp-title{font-size:1.45rem}}
-/* ===== Dashboard card backgrounds and spacing ===== */
-
-div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #ffffff !important;
-    border: 1px solid #e1e8f0 !important;
-    border-radius: 15px !important;
-    box-shadow: 0 3px 12px rgba(18,40,75,0.05) !important;
-}
-
-div[data-testid="stVerticalBlockBorderWrapper"] > div {
-    background: #ffffff !important;
-    border-radius: 15px !important;
-}
-
-[data-testid="stMainBlockContainer"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    padding: 1.5rem 1.5rem 2rem !important;
-}
-
-[data-testid="stHorizontalBlock"] {
-    gap: 12px !important;
-}
-
-.sp-kpi-value {
-    font-size: 1.55rem;
-    font-weight: 850;
-    color: #111c31;
-}
-
-.sp-kpi-label {
-    font-size: 0.78rem;
-    font-weight: 750;
-    color: #40536d;
-}
 </style>
 """, unsafe_allow_html=True)
 
@@ -159,11 +121,17 @@ navigation = st.navigation(
 from dashboard.components.state import render_sidebar  # noqa: E402
 
 with st.sidebar:
-    st.markdown("""
-    <div class="sp-brand"><div class="sp-brand-mark">▥</div>
-      <div><div class="sp-brand-name">StockPilot AI</div>
-      <div class="sp-brand-sub">AI-Powered Inventory &amp; Replenishment</div></div>
-    </div><div class="sp-nav-label">WORKSPACE</div>
+    st.markdown(f"""
+    <div class="sp-brand">
+      <div class="sp-brand-mark">
+        <img src="data:image/png;base64,{BRAND_ICON_DATA}" alt="StockPilot AI inventory growth logo">
+      </div>
+      <div class="sp-brand-copy">
+        <div class="sp-brand-name">StockPilot <span class="sp-ai">AI</span></div>
+        <div class="sp-brand-sub">AI-Powered Inventory &amp; Replenishment</div>
+      </div>
+    </div>
+    <div class="sp-nav-label">WORKSPACE</div>
     """, unsafe_allow_html=True)
     st.page_link(home, label="Home", icon=":material/dashboard:")
     st.page_link(orchestrate, label="1. Orchestrate", icon=":material/account_tree:")
