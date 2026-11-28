@@ -1,33 +1,43 @@
-"""Formatting helpers (colours, badges, labels)."""
+"""Formatting helpers (colours, badges, labels).
 
+The semantic palette is shared across every dashboard page.
+"""
 from __future__ import annotations
 
 import streamlit as st
 
 from src.agents.schemas import InventoryAction, RiskLevel, Verdict
 
-RISK_COLORS: dict[str, str] = {RiskLevel.LOW: "green", RiskLevel.MEDIUM: "orange",
-                               RiskLevel.HIGH: "red"}
+RISK_COLORS: dict[str, str] = {
+    RiskLevel.LOW: "green",
+    RiskLevel.MEDIUM: "orange",
+    RiskLevel.HIGH: "red",
+}
 VERDICT_COLORS: dict[str, str] = {
     Verdict.APPROVED: "green",
     Verdict.APPROVED_WITH_WARNINGS: "orange",
     Verdict.NEEDS_REVISION: "violet",
     Verdict.NEEDS_HUMAN_REVIEW: "red",
 }
-ACTION_COLORS: dict[str, str] = {InventoryAction.REORDER: "blue",
-                                 InventoryAction.EXPEDITE: "red",
-                                 InventoryAction.HOLD: "gray"}
-SEVERITY_ICONS: dict[str, str] = {"CRITICAL": ":material/error:", "WARNING": ":material/warning:",
-                                  "INFO": ":material/info:"}
+ACTION_COLORS: dict[str, str] = {
+    InventoryAction.REORDER: "blue",
+    InventoryAction.EXPEDITE: "red",
+    InventoryAction.HOLD: "gray",
+}
+SEVERITY_ICONS: dict[str, str] = {
+    "CRITICAL": ":material/error:",
+    "WARNING": ":material/warning:",
+    "INFO": ":material/info:",
+}
 PLOT_COLORS: dict[str, str] = {
-    "actual": "#4a4a4a",
-    "arima": "#0071CE",
-    "prophet": "#E07B00",
-    "ensemble": "#7B3FBF",
-    "seasonal_naive": "#9E9E9E",
-    "band": "rgba(0,113,206,0.15)",
-    "anomaly": "#D62728",
-    "stockout": "rgba(214,39,40,0.12)",
+    "actual": "#9659E8",
+    "arima": "#2874F0",
+    "prophet": "#F2A51A",
+    "ensemble": "#18A96B",
+    "seasonal_naive": "#94A3B8",
+    "band": "rgba(40,116,240,0.14)",
+    "anomaly": "#EF5757",
+    "stockout": "rgba(239,87,87,0.12)",
 }
 
 
