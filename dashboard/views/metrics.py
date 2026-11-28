@@ -10,7 +10,20 @@ from dashboard.components.state import api, get_product, results
 
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"]{max-width:100%!important;padding:4.5rem 1.4rem 1.7rem!important}
+
+/* ===== Insights: Streamlit Deploy toolbar overlap fix ===== */
+
+[data-testid="stMainBlockContainer"] {
+    max-width: 100% !important;
+    padding: 1.25rem 1.4rem 1.7rem !important;
+}
+
+@media (max-width: 850px) {
+    [data-testid="stMainBlockContainer"] {
+        padding: 1rem .9rem 1.5rem !important;
+    }
+}
+
 .sp-insights-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:7px 0 12px;margin:0 0 12px;min-height:86px;border-bottom:1px solid #e2e8f0}
 .sp-insights-eyebrow{display:block;overflow:visible;color:#2874f0;font-size:.66rem;line-height:1.45;font-weight:850;letter-spacing:.13em;text-transform:uppercase;margin:0 0 5px;padding-top:2px}
 .sp-insights-title{color:#142238;font-size:1.65rem;line-height:1.1;font-weight:900;letter-spacing:-.04em}

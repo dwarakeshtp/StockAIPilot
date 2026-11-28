@@ -16,7 +16,15 @@ AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E
 st.markdown("""
 <style>
 [data-testid="stMainBlockContainer"] {
-  max-width:100% !important; padding:1.1rem 1.35rem 2rem !important;
+    position: relative !important;
+    z-index: 1 !important;
+    padding-top: 4.5rem !important;
+}
+
+@media (max-width: 950px) {
+    [data-testid="stMainBlockContainer"] {
+        padding-top: 4.25rem !important;
+    }
 }
 .st-key-sp_demand_panel, .st-key-sp_health_panel,
 .st-key-sp_recommendations_panel, .st-key-sp_assistant_panel,
