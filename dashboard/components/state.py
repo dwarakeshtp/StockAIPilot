@@ -2,7 +2,6 @@
 
 All data comes from the FastAPI backend through :mod:`dashboard.components.api_client`.
 """
-
 from __future__ import annotations
 
 import html
@@ -23,6 +22,7 @@ EXTRA_ITEMS_KEY = "extra_items"
 PRODUCTS_KEY = "products"
 SEARCH_PICK_KEY = "search_pick"
 JOB_POLL_SECONDS = 1.0
+JOB_MAX_POLLS = 1800
 
 
 @st.cache_resource(show_spinner=False)
@@ -106,9 +106,9 @@ def what_if_results() -> dict[str, PipelineResult]:
 def store_results(new_results: list[PipelineResult]) -> None:
     """Merge freshly fetched results into the session."""
     current = results()
-    for r in new_results:
-        current[r.item_id] = r
-        what_if_results().pop(r.item_id, None)
+    for result in new_results:
+        current[result.item_id] = result
+        what_if_results().pop(result.item_id, None)
 
 
 def selected_item() -> str | None:
@@ -123,22 +123,54 @@ def selected_result() -> PipelineResult | None:
 
 
 def run_pipeline(item_ids: list[str]) -> None:
-    """Queue a background job on the API and poll it to drive a progress bar."""
+    """Queue a background job and poll safely until it reaches a terminal state."""
+    item_ids = list(dict.fromkeys(item_ids))
+    if not item_ids:
+        st.sidebar.warning("Select at least one product before running the pipeline.")
+        return
+
     client = api()
     job = client.submit_job(item_ids)
     bar = st.progress(0.0, text="Job queued ...")
-    while job["status"] in ("queued", "running"):
+    job_id = job["job_id"]
+
+    for _ in range(JOB_MAX_POLLS):
+        if job["status"] not in ("queued", "running"):
+            break
         time.sleep(JOB_POLL_SECONDS)
-        job = client.job(job["job_id"])
-        current = job["item_ids"][min(job["done"], job["total"] - 1)]
-        bar.progress(job["progress"], text=f"Running agents for {product_label(current)} "
-                                           f"({min(job['done'] + 1, job['total'])}/"
-                                           f"{job['total']}) ...")
-    bar.progress(1.0, text="Done")
-    store_results(list(client.latest_runs(job["item_ids"]).values()))
+        job = client.job(job_id)
+        total = int(job.get("total") or 0)
+        done = int(job.get("done") or 0)
+        if total > 0:
+            active_index = min(done, total - 1)
+            current = job.get("item_ids", item_ids)[active_index]
+            completed = min(done, total)
+            progress = max(0.0, min(float(job.get("progress") or 0.0), 1.0))
+            bar.progress(
+                progress,
+                text=f"Running agents for {product_label(current)} "
+                     f"({completed + 1 if done < total else total}/{total}) ...",
+            )
+
+    if job["status"] in ("queued", "running"):
+        bar.empty()
+        st.sidebar.error(
+            f"Pipeline job {job_id} is still running. Check the Jobs/API status before retrying."
+        )
+        return
+
+    bar.progress(1.0 if job["status"] == "succeeded" else float(job.get("progress") or 0.0),
+                 text="Completed" if job["status"] == "succeeded" else "Finished with errors")
+    completed_ids = job.get("item_ids") or item_ids
+    if completed_ids:
+        store_results(list(client.latest_runs(completed_ids).values()))
     bar.empty()
-    for error in job["errors"]:
-        st.sidebar.error(error)
+
+    errors = job.get("errors") or []
+    for error in errors:
+        st.sidebar.error(str(error))
+    if job["status"] != "succeeded" and not errors:
+        st.sidebar.error(f"Pipeline job ended with status: {job['status']}")
 
 
 def _pick_search_result() -> None:
@@ -180,8 +212,10 @@ def _api_unavailable(exc: ApiError) -> None:
     st.error(f"**The StockPilot API is not reachable.** {exc.detail}")
     st.markdown("Start the API in another terminal, then reload this page:")
     st.code("uvicorn src.api.main:app --port 8000", language="bash")
-    st.caption("Or run both together with `scripts/dev.sh`. Set `STOCKPILOT_API_URL` if the "
-               "API runs elsewhere.")
+    st.caption(
+        "Or run both together with `scripts/dev.sh`. Set `STOCKPILOT_API_URL` if the "
+        "API runs elsewhere."
+    )
     st.stop()
 
 
@@ -209,30 +243,22 @@ def render_sidebar() -> None:
 
         run_item_col, run_all_col = st.columns(2)
         if run_item_col.button(
-            "Run item",
-            help="Run all four agents for the selected product",
-            type="primary",
-            use_container_width=True,
+            "Run item", help="Run all four agents for the selected product",
+            type="primary", use_container_width=True,
         ):
             run_pipeline([st.session_state[ITEM_KEY]])
             st.rerun()
 
         if run_all_col.button(
-            "Run all",
-            help=f"Run the pipeline for all {len(demo)} demo products",
+            "Run all", help=f"Run the pipeline for all {len(demo)} demo products",
             use_container_width=True,
         ):
             run_pipeline(demo)
             st.rerun()
 
         st.divider()
-        st.badge(
-            "Inventory inputs are simulated",
-            color="orange",
-            icon=":material/science:",
-        )
+        st.badge("Inventory inputs are simulated", color="orange", icon=":material/science:")
 
-        # Less frequently used technical details stay hidden until requested.
         with st.expander("System details", expanded=False):
             result_count = len(results())
             data_source = html.escape(str(info["data_source"]))
@@ -241,7 +267,6 @@ def render_sidebar() -> None:
             forecast_origin = html.escape(str(info["forecast_origin"]))
             api_url = html.escape(str(api().base_url))
             llm_name = html.escape(str(info["llm"]))
-
             st.markdown(
                 f"""<div class="sp-system-details">
 <div class="sp-system-heading">DATA SOURCE</div>
@@ -263,12 +288,15 @@ def require_result() -> PipelineResult | None:
     """Return the selected result or render a hint when missing."""
     result = selected_result()
     if result is None:
-        st.info("No agent results for this item yet. Use **Run item** or **Run all** in the "
-                "sidebar (or `POST /jobs` on the API).")
+        st.info(
+            "No agent results for this item yet. Use **Run item** or **Run all** in the "
+            "sidebar (or `POST /jobs` on the API)."
+        )
         return None
     product = get_product(result.item_id)
     st.subheader(product.name)
-    st.caption(f"{product.department} | sold per {product.unit} | item code "
-               f"`{product.item_id}`" + (f" | {product.profile_note}"
-                                          if product.profile_note else ""))
+    st.caption(
+        f"{product.department} | sold per {product.unit} | item code "
+        f"`{product.item_id}`" + (f" | {product.profile_note}" if product.profile_note else "")
+    )
     return result
