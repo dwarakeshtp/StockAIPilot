@@ -1,7 +1,8 @@
-"""StockPilot Home dashboard: explicit white card surfaces and functional history filter."""
+"""StockPilot Home dashboard with an accessible, colour-coded Recommended Actions table."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+import html
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -12,8 +13,6 @@ from dashboard.components.state import api, get_history, get_product, results
 BLUE, PURPLE, GREEN = "#2874F0", "#9559E8", "#18A96B"
 AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E5EAF2"
 
-# Streamlit containers with keys receive stable st-key-* classes. Styling those
-# classes avoids relying on version-sensitive internal border-wrapper selectors.
 st.markdown("""
 <style>
 [data-testid="stMainBlockContainer"] {
@@ -71,7 +70,7 @@ st.markdown("""
   color:#29345d; font-size:.77rem; line-height:1.5;
   padding:.72rem .78rem; margin:.45rem 0 .65rem;
 }
-.sp-status-row { display:flex; gap:.6rem; align-items:flex-start; margin:.7rem 0; }
+.sp-status-row { display:flex; gap:.55rem; align-items:flex-start; margin:.7rem 0; }
 .sp-status-check {
   width:22px; height:22px; border-radius:50%; background:#d9f5e7;
   color:#087a4b; display:flex; align-items:center; justify-content:center;
@@ -83,41 +82,59 @@ div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
   background:#fff; border:1px solid #cbd5e1; min-height:42px; border-radius:10px;
 }
 div[data-testid="stSelectbox"] label { color:#40536d; font-size:.72rem; font-weight:700; }
+
+/* Recommended Actions: polished compact table */
+.sp-rec-wrap {
+  margin-top:12px; border:1px solid #e2e9f2; border-radius:13px;
+  overflow:hidden; background:#fff;
+}
+.sp-rec-table { width:100%; border-collapse:separate; border-spacing:0; table-layout:auto; }
+.sp-rec-table thead th {
+  background:#f3f6fb; color:#4c6079; text-align:left;
+  padding:11px 12px; font-size:.68rem; font-weight:850;
+  letter-spacing:.045em; text-transform:uppercase;
+  border-bottom:1px solid #e2e9f2; white-space:nowrap;
+}
+.sp-rec-table tbody td {
+  padding:12px; color:#263a54; font-size:.76rem;
+  border-bottom:1px solid #edf1f6; vertical-align:middle;
+}
+.sp-rec-table tbody tr:last-child td { border-bottom:0; }
+.sp-rec-table tbody tr:hover td { background:#f8fbff; }
+.sp-rec-product { color:#172941; font-weight:800; font-size:.78rem; }
+.sp-rec-sku {
+  color:#62758e; font-size:.68rem; font-family:ui-monospace,SFMono-Regular,Consolas,monospace;
+  background:#f3f6fa; border:1px solid #e5ebf2; border-radius:6px;
+  padding:3px 6px; white-space:nowrap;
+}
+.sp-rec-badge {
+  display:inline-flex; align-items:center; gap:5px;
+  border-radius:999px; padding:5px 8px; font-size:.66rem;
+  font-weight:850; white-space:nowrap; border:1px solid transparent;
+}
+.sp-rec-badge i { width:6px; height:6px; display:inline-block; border-radius:50%; background:currentColor; }
+.sp-risk-low { color:#087a52; background:#eaf7f0; border-color:#ccebd9; }
+.sp-risk-medium { color:#956000; background:#fff6df; border-color:#f3dfaa; }
+.sp-risk-high { color:#b33c3c; background:#fff0ef; border-color:#f2cfcc; }
+.sp-risk-default { color:#64748b; background:#f1f5f9; border-color:#e2e8f0; }
+.sp-action-reorder { color:#235cae; background:#edf4ff; border-color:#d6e5ff; }
+.sp-action-expedite { color:#a04d15; background:#fff1e7; border-color:#f6ddc9; }
+.sp-action-hold { color:#64748b; background:#f3f5f8; border-color:#e3e8ee; }
+.sp-action-default { color:#52647b; background:#f3f6fa; border-color:#e2e8f0; }
+.sp-decision-pending { color:#956000; background:#fff6df; border-color:#f3dfaa; }
+.sp-decision-approved { color:#087a52; background:#eaf7f0; border-color:#ccebd9; }
+.sp-decision-rejected { color:#b33c3c; background:#fff0ef; border-color:#f2cfcc; }
+.sp-impact { color:#435a75; font-size:.73rem; font-weight:650; white-space:nowrap; }
+.sp-rec-empty { padding:17px; background:#f8fafc; color:#64748b; border:1px dashed #cbd5e1; border-radius:11px; font-size:.76rem; }
+.sp-rec-legend { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:11px; }
+.sp-rec-legend-label { color:#718096; font-size:.66rem; margin-right:2px; }
+.sp-rec-footer { color:#718096; font-size:.68rem; margin-top:8px; }
 @media(max-width:950px) {
   .sp-home-title { font-size:1.55rem; }
   [data-testid="stMainBlockContainer"] { padding:.75rem !important; }
   .sp-kpi-card { min-height:100px; padding:12px; }
-}
-/* ===== FIX: Streamlit Deploy toolbar overlap ===== */
-
-/* Keep the native toolbar visible and above dashboard content */
-[data-testid="stHeader"] {
-    position: sticky !important;
-    top: 0 !important;
-    height: 3.75rem !important;
-    min-height: 3.75rem !important;
-    background: #f6f8fc !important;
-    opacity: 1 !important;
-    z-index: 99999 !important;
-    box-shadow: 0 1px 4px rgba(15, 30, 55, 0.06);
-}
-
-/* Keep Deploy and toolbar controls above all page elements */
-[data-testid="stToolbar"] {
-    position: relative !important;
-    z-index: 100000 !important;
-}
-
-/* Separate dashboard content from the toolbar */
-[data-testid="stMainBlockContainer"] {
-    position: relative !important;
-    z-index: 1 !important;
-    padding-top: 1.5rem !important;
-}
-
-/* Prevent transparent header appearance */
-[data-testid="stAppViewContainer"] {
-    background: #f6f8fc !important;
+  .sp-rec-table thead th, .sp-rec-table tbody td { padding:9px 8px; }
+  .sp-rec-table tbody td { font-size:.70rem; }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -136,8 +153,6 @@ def _percent(value: float | None) -> str:
 
 
 def _kpi(label: str, value: str, foot: str, symbol: str, fg: str, bg: str) -> None:
-    # Inline background is intentional: the card must remain white regardless
-    # of Streamlit's theme or the active page's container styles.
     st.markdown(
         f'<div class="sp-kpi-card"><div class="sp-kpi-icon" '
         f'style="color:{fg};background:{bg}">{symbol}</div><div>'
@@ -152,7 +167,6 @@ def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
     actual_by_date: dict[pd.Timestamp, float] = {}
     forecast_by_date: dict[pd.Timestamp, float] = {}
     cutoff = pd.Timestamp(datetime.now().date() - timedelta(days=days - 1))
-
     for item_id, run in run_map.items():
         try:
             history = get_history(item_id)
@@ -165,16 +179,12 @@ def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
                         day = pd.Timestamp(row.date)
                         actual_by_date[day] = actual_by_date.get(day, 0.0) + float(row.units)
         except (ApiError, KeyError, ValueError, TypeError):
-            # Continue with forecast values if historical data is unavailable.
             pass
-
         for point in run.forecast.forecast:
             day = pd.Timestamp(point.date).normalize()
             forecast_by_date[day] = forecast_by_date.get(day, 0.0) + float(point.yhat)
-
     if not actual_by_date and not forecast_by_date:
         return None
-
     dates = sorted(set(actual_by_date) | set(forecast_by_date))
     fig = go.Figure()
     if actual_by_date:
@@ -194,7 +204,7 @@ def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
         height=285, margin={"l": 8, "r": 8, "t": 12, "b": 8},
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font={"family": "Inter, Arial", "size": 11, "color": MUTED},
-        legend={"orientation": "h", "y": -0.24}, hovermode="x unified",
+        legend={"orientation": "h", "y": -.24}, hovermode="x unified",
         yaxis_title="Units",
     )
     fig.update_xaxes(showgrid=False, linecolor=BORDER, tickformat="%d %b")
@@ -243,7 +253,6 @@ def _status_panel(run_map: dict) -> None:
     if latest is None:
         st.info("No workflow has run yet. Use Run item or Run all in the sidebar.")
         return
-
     nodes = {str(entry.node).lower() for entry in latest.trace}
     for label, key in [
         ("Demand Forecasting", "forecast"),
@@ -264,7 +273,98 @@ def _status_panel(run_map: dict) -> None:
     st.caption(f"Latest run · {latest.created_at:%d %b %Y, %I:%M %p}")
 
 
-# Header + real date-range selector. The selection controls actual history data.
+def _badge(text: str, css_class: str) -> str:
+    safe = html.escape(text)
+    return f'<span class="sp-rec-badge {css_class}"><i></i>{safe}</span>'
+
+
+def _recommended_actions_table(recommendations: list[dict]) -> None:
+    """Render a compact HTML table with semantic risk, action and decision badges."""
+    if not recommendations:
+        st.markdown(
+            '<div class="sp-rec-empty">No recommendations yet. Use Run item or Run all in the sidebar.</div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    rows_html = []
+    for row in recommendations:
+        item_id = str(row["item_id"])
+        product = get_product(item_id)
+        product_name = str(row.get("product_name") or product.name)
+        action_raw = str(row.get("action", "—")).replace("_", " ").strip()
+        action = action_raw.title()
+        quantity = int(row.get("quantity") or 0)
+        risk_raw = str(row.get("risk_level", "—")).strip().upper()
+        decision_raw = str(row.get("decision") or "PENDING").replace("_", " ").strip().upper()
+
+        stockout = row.get("stockout_probability")
+        cover = row.get("days_of_cover")
+        if stockout is not None:
+            impact = f"{float(stockout):.0%} stockout probability"
+        elif cover is not None:
+            impact = f"{float(cover):.1f} days cover"
+        else:
+            impact = _money(float(row.get("order_value") or 0))
+
+        risk_class = {
+            "LOW": "sp-risk-low",
+            "MEDIUM": "sp-risk-medium",
+            "HIGH": "sp-risk-high",
+        }.get(risk_raw, "sp-risk-default")
+        action_key = action_raw.lower().replace(" ", "_")
+        action_class = {
+            "reorder": "sp-action-reorder",
+            "expedite": "sp-action-expedite",
+            "hold": "sp-action-hold",
+        }.get(action_key, "sp-action-default")
+        decision_class = {
+            "PENDING": "sp-decision-pending",
+            "APPROVED": "sp-decision-approved",
+            "REJECTED": "sp-decision-rejected",
+        }.get(decision_raw, "sp-risk-default")
+
+        rows_html.append(
+            "<tr>"
+            f'<td><div class="sp-rec-product">{html.escape(product_name)}</div></td>'
+            f'<td><span class="sp-rec-sku">{html.escape(item_id)}</span></td>'
+            f'<td>{_badge(risk_raw.title(), risk_class)}</td>'
+            f'<td>{_badge(f"{action} · {quantity:,} units", action_class)}</td>'
+            f'<td><span class="sp-impact">{html.escape(impact)}</span></td>'
+            f'<td>{_badge(decision_raw.title(), decision_class)}</td>'
+            "</tr>"
+        )
+
+    st.markdown(
+        '<div class="sp-rec-wrap"><table class="sp-rec-table">'
+        "<thead><tr>"
+        "<th>Product</th><th>SKU</th><th>Risk</th>"
+        "<th>Recommended action</th><th>Expected impact</th><th>Decision</th>"
+        "</tr></thead><tbody>"
+        + "".join(rows_html)
+        + "</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        '<div class="sp-rec-legend">'
+        '<span class="sp-rec-legend-label">Risk:</span>'
+        + _badge("Low", "sp-risk-low")
+        + _badge("Medium", "sp-risk-medium")
+        + _badge("High", "sp-risk-high")
+        + '<span class="sp-rec-legend-label" style="margin-left:8px">Decision:</span>'
+        + _badge("Pending", "sp-decision-pending")
+        + _badge("Approved", "sp-decision-approved")
+        + _badge("Rejected", "sp-decision-rejected")
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="sp-rec-footer">Recommendations are AI-generated; planner approval is required before execution.</div>',
+        unsafe_allow_html=True,
+    )
+
+
 now = datetime.now().astimezone()
 greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 17 else "Good evening"
 head_col, filter_col = st.columns([4, 1.15], vertical_alignment="center")
@@ -281,7 +381,6 @@ with filter_col:
     )
 period_days = {"Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90}[selected_period]
 
-# Explicit HTML cards: no transparent Streamlit border wrappers around these.
 steps = [
     ("1. Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "▶"),
     ("2. AI Settings", "Review model and agent configuration", "#E6F7EF", "#159B62", "✣"),
@@ -354,44 +453,9 @@ with main_col:
             '<div class="sp-section-sub">AI-suggested replenishment actions · planner approval required</div>',
             unsafe_allow_html=True,
         )
+        _recommended_actions_table(recommendations)
         if recommendations:
-            table_rows = []
-            for row in recommendations:
-                item_id = row["item_id"]
-                product = get_product(item_id)
-                action = str(row.get("action", "—")).replace("_", " ").title()
-                quantity = int(row.get("quantity") or 0)
-                stockout = row.get("stockout_probability")
-                cover = row.get("days_of_cover")
-                impact = (
-                    f"{float(stockout):.0%} stockout probability"
-                    if stockout is not None else
-                    f"{float(cover):.1f} days cover"
-                    if cover is not None else
-                    _money(float(row.get("order_value") or 0))
-                )
-                table_rows.append({
-                    "Product": row.get("product_name") or product.name,
-                    "SKU": item_id,
-                    "Risk": str(row.get("risk_level", "—")).title(),
-                    "Recommended Action": f"{action} · {quantity:,} units",
-                    "Expected Impact": impact,
-                    "Decision": str(row.get("decision") or "PENDING").replace("_", " ").title(),
-                })
-            st.dataframe(
-                pd.DataFrame(table_rows), hide_index=True, use_container_width=True,
-                column_config={
-                    "Product": st.column_config.TextColumn("Product", width="medium"),
-                    "SKU": st.column_config.TextColumn("SKU", width="small"),
-                    "Risk": st.column_config.TextColumn("Risk", width="small"),
-                    "Recommended Action": st.column_config.TextColumn("Recommended Action", width="medium"),
-                    "Expected Impact": st.column_config.TextColumn("Expected Impact", width="medium"),
-                    "Decision": st.column_config.TextColumn("Decision", width="small"),
-                },
-            )
             st.page_link("views/critic.py", label="Review all recommendations", icon=":material/arrow_forward:")
-        else:
-            st.info("No recommendations yet. Use Run item or Run all in the sidebar.")
 
 with rail_col:
     with st.container(key="sp_assistant_panel"):
