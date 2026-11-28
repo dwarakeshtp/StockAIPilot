@@ -1,4 +1,4 @@
-"""StockPilot AI Streamlit entry point with persistent accessible theme."""
+"""StockPilot AI Streamlit entry point with accessible, compact sidebar navigation."""
 from __future__ import annotations
 
 import base64
@@ -34,19 +34,138 @@ st.markdown("""
 html,body,[data-testid="stAppViewContainer"]{background:var(--sp-bg);color:var(--sp-ink);}
 [data-testid="stHeader"]{background:#f6f8fc!important;z-index:999!important;}
 [data-testid="stMainBlockContainer"]{max-width:1800px;padding:4.5rem 1.35rem 2rem!important;position:relative;z-index:1;}
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#0c192a 0%,#132942 100%);border-right:1px solid #203650;}
+[data-testid="stSidebar"]{
+ background:linear-gradient(180deg,#0b192b 0%,#11263f 55%,#152d49 100%)!important;
+ border-right:1px solid #263f5c;
+}
 [data-testid="stSidebar"]>div:first-child{padding:1rem .8rem 1.2rem;}
 [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#d5dfec;}
 [data-testid="stSidebar"] [data-testid="stPageLink"] a{
- border-radius:10px;padding:.62rem .7rem;color:#e3ebf6!important;
- font-size:.88rem;font-weight:650;min-height:42px;
+ border-radius:10px;padding:.68rem .78rem;color:#e3edf8!important;
+ font-size:.9rem;font-weight:700;min-height:44px;border:1px solid transparent;
+ transition:background .15s ease,border-color .15s ease;
 }
-[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover{background:#263d5b;color:#fff!important;}
-[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"]{background:#304968;color:#fff!important;}
-[data-testid="stSidebar"] [data-testid="stPageLink"] a span[data-testid="stIconMaterial"]{color:#a9d7ff!important;font-size:1.25rem!important;}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover{
+ background:#263f5d!important;color:#fff!important;border-color:#3d6389;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"]{
+ background:linear-gradient(90deg,#245fae,#1d477a)!important;color:#fff!important;
+ border:1px solid #62a9f4!important;font-weight:800!important;
+ box-shadow:inset 4px 0 0 #8ed0ff,0 3px 12px rgba(0,0,0,.14);
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a span[data-testid="stIconMaterial"]{
+ color:#a9d7ff!important;font-size:1.22rem!important;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a[aria-current="page"] span{color:#fff!important;}
 [data-testid="stSidebar"] hr{border-color:#40516a;}
 [data-testid="stSidebar"] label{color:#e1e9f3!important;}
-[data-testid="stSidebar"] .stButton button{border-radius:9px;border:1px solid #40536b;background:#172b43;color:#eef4fb;}
+
+
+/* Remove excess Streamlit block spacing inside System details */
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stVerticalBlock"] {
+    gap: .22rem !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stMarkdown"] {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] [data-testid="stMarkdownContainer"] p {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+[data-testid="stSidebar"] .sp-system-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #edf4ff !important;
+    font-size: .76rem;
+    line-height: 1.3 !important;
+}
+[data-testid="stSidebar"] .sp-system-details .sp-system-heading {
+    color: #8fd0ff !important;
+    font-size: .67rem;
+    font-weight: 850;
+    letter-spacing: .09em;
+    margin: 5px 0 2px !important;
+    padding: 0 !important;
+    line-height: 1.2 !important;
+}
+[data-testid="stSidebar"] .sp-system-details .sp-system-row {
+    margin: 0 !important;
+    padding: 0 !important;
+    line-height: 1.3 !important;
+    color: #edf4ff !important;
+    font-weight: 550;
+}
+[data-testid="stSidebar"] .sp-system-details .sp-system-row strong {
+    color: #ffffff !important;
+    font-weight: 750 !important;
+}
+[data-testid="stSidebar"] .sp-system-details code {
+    background: #29435f !important;
+    color: #ffffff !important;
+    border: 1px solid #496987 !important;
+    padding: 1px 4px !important;
+    border-radius: 4px !important;
+    font-size: .72rem !important;
+}
+[data-testid="stSidebar"] .sp-system-details .sp-system-note {
+    color: #c9d9eb !important;
+    font-size: .70rem;
+    line-height: 1.3 !important;
+    margin: 3px 0 0 !important;
+    padding: 0 !important;
+}
+
+/* Readable technical metadata inside the dark sidebar */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] code {
+ color:#edf4ff!important;
+ opacity:1!important;
+ font-size:.78rem!important;
+ font-weight:600!important;
+ line-height:1.55!important;
+}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] code {
+ background:#29435f!important;
+ color:#ffffff!important;
+ border:1px solid #496987!important;
+ padding:2px 5px!important;
+ border-radius:5px!important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stCaptionContainer"] {
+ margin-bottom:.25rem!important;
+}
+
+[data-testid="stSidebar"] .stButton button{
+ border-radius:9px;border:1px solid #40536b;background:#172b43;color:#eef4fb;
+}
+/* High-contrast Agent Hub expander heading */
+[data-testid="stSidebar"] [data-testid="stExpander"]{border:0!important;margin-top:10px;}
+[data-testid="stSidebar"] [data-testid="stExpander"] details{
+ border:1px solid #496687!important;border-radius:11px!important;overflow:hidden;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary{
+ background:#1b3552!important;color:#fff!important;padding:12px 13px!important;
+ min-height:48px;font-size:.93rem!important;font-weight:800!important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary p{
+ color:#fff!important;font-size:.93rem!important;font-weight:800!important;
+}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover{background:#294967!important;}
+[data-testid="stSidebar"] [data-testid="stExpander"] [data-testid="stExpanderDetails"] {
+ background:#10243a!important;
+ border-top:1px solid #496687!important;
+}
+
+[data-testid="stSidebar"] [data-testid="stExpander"] summary svg{color:#bfe2ff!important;}
+[data-testid="stSidebar"] a:focus-visible,
+[data-testid="stSidebar"] summary:focus-visible{
+ outline:2px solid #73c6ff!important;outline-offset:3px;
+}
 h1,h2,h3,h4{color:var(--sp-ink);letter-spacing:-.025em;}
 h1{font-size:1.75rem!important;font-weight:850!important;}
 h2{font-size:1.28rem!important;font-weight:800!important;}
@@ -63,19 +182,19 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 [data-testid="stAlert"]{border-radius:12px;}
 
 /* StockPilot AI brand lockup */
-.sp-brand{display:flex;align-items:center;gap:12px;padding:.3rem .2rem 1.15rem;}
+.sp-brand{display:flex;align-items:center;gap:12px;padding:.3rem .2rem 1.1rem;}
 .sp-brand-mark{
- width:58px;height:58px;min-width:58px;border-radius:16px;overflow:hidden;
+ width:54px;height:54px;min-width:54px;border-radius:15px;overflow:hidden;
  background:#07152f;display:flex;align-items:center;justify-content:center;
  box-shadow:0 5px 18px rgba(23,160,220,.2),0 0 0 1px rgba(71,190,255,.22);
 }
 .sp-brand-mark img{width:100%;height:100%;object-fit:cover;display:block;}
 .sp-brand-copy{min-width:0;}
-.sp-brand-name{color:#fff;font-size:1.13rem;font-weight:900;line-height:1.1;letter-spacing:-.025em;}
+.sp-brand-name{color:#fff;font-size:1.12rem;font-weight:900;line-height:1.1;letter-spacing:-.025em;}
 .sp-brand-name .sp-ai{color:#21d4e8;}
-.sp-brand-sub{color:#c4d2e2;font-size:.72rem;line-height:1.35;margin-top:5px;}
-.sp-nav-label{color:#b4c5d9;font-size:.72rem;font-weight:800;letter-spacing:.11em;margin:.4rem .2rem .45rem;}
-.sp-sidebar-note{color:#b4c5d9;font-size:.74rem;line-height:1.6;border-top:1px solid #40516a;padding-top:.9rem;margin-top:1rem;}
+.sp-brand-sub{color:#c4d2e2;font-size:.70rem;line-height:1.35;margin-top:5px;}
+.sp-nav-label{color:#8fb5d9!important;font-size:.69rem;font-weight:850;letter-spacing:.13em;margin:.35rem .25rem .5rem;}
+.sp-sidebar-note{color:#afc2d8;font-size:.74rem;line-height:1.55;border-top:1px solid #354d69;padding-top:.85rem;margin-top:1rem;}
 .sp-title{font-size:2rem;font-weight:900;letter-spacing:-.04em;color:#0b1729;line-height:1.12;}
 .sp-subtitle{font-size:.92rem;font-weight:600;color:#354761;margin-top:.3rem;}
 .sp-filter{background:#fff;border:1px solid #cbd5e1;border-radius:11px;padding:.62rem .8rem;text-align:center;color:#17263d;font-size:.82rem;font-weight:800;box-shadow:0 2px 8px rgba(18,40,75,.06);}
@@ -104,14 +223,14 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 """, unsafe_allow_html=True)
 
 home = st.Page("views/overview.py", title="Home", icon=":material/dashboard:", default=True)
-orchestrate = st.Page("views/orchestrate.py", title="1. Orchestrate", icon=":material/account_tree:")
-settings = st.Page("views/settings.py", title="2. AI Settings", icon=":material/psychology:")
-metrics = st.Page("views/metrics.py", title="3. Monitor & Insights", icon=":material/analytics:")
-forecast = st.Page("views/forecast.py", title="Forecast Agent", icon=":material/insights:")
-risk = st.Page("views/risk.py", title="Risk & Uncertainty", icon=":material/shield:")
+orchestrate = st.Page("views/orchestrate.py", title="Orchestrate", icon=":material/account_tree:")
+settings = st.Page("views/settings.py", title="AI Settings", icon=":material/psychology:")
+metrics = st.Page("views/metrics.py", title="Insights", icon=":material/analytics:")
+forecast = st.Page("views/forecast.py", title="Forecast", icon=":material/insights:")
+risk = st.Page("views/risk.py", title="Risk Analysis", icon=":material/shield:")
 inventory = st.Page("views/inventory.py", title="Inventory Planning", icon=":material/inventory_2:")
-critic = st.Page("views/critic.py", title="Critic & Approval", icon=":material/verified_user:")
-trace = st.Page("views/trace.py", title="Agent Trace", icon=":material/schema:")
+critic = st.Page("views/critic.py", title="Review & Approval", icon=":material/verified_user:")
+trace = st.Page("views/trace.py", title="Execution Trace", icon=":material/schema:")
 
 navigation = st.navigation(
     [home, orchestrate, settings, metrics, forecast, risk, inventory, critic, trace],
@@ -134,22 +253,22 @@ with st.sidebar:
     <div class="sp-nav-label">WORKSPACE</div>
     """, unsafe_allow_html=True)
     st.page_link(home, label="Home", icon=":material/dashboard:")
-    st.page_link(orchestrate, label="1. Orchestrate", icon=":material/account_tree:")
-    st.page_link(settings, label="2. AI Settings", icon=":material/psychology:")
-    st.page_link(metrics, label="3. Monitor & Insights", icon=":material/analytics:")
+    st.page_link(orchestrate, label="Orchestrate", icon=":material/account_tree:")
+    st.page_link(settings, label="AI Settings", icon=":material/psychology:")
+    st.page_link(metrics, label="Insights", icon=":material/analytics:")
     st.divider()
-    with st.expander("Agent details", expanded=False):
-        st.page_link(forecast, label="Forecast Agent", icon=":material/insights:")
-        st.page_link(risk, label="Risk & Uncertainty", icon=":material/shield:")
+    with st.expander("AI Agent Directory", icon=":material/neurology:", expanded=False):
+        st.page_link(forecast, label="Forecast", icon=":material/insights:")
+        st.page_link(risk, label="Risk Analysis", icon=":material/shield:")
         st.page_link(inventory, label="Inventory Planning", icon=":material/inventory_2:")
-        st.page_link(critic, label="Critic & Approval", icon=":material/verified_user:")
-        st.page_link(trace, label="Agent Trace", icon=":material/schema:")
+        st.page_link(critic, label="Review & Approval", icon=":material/verified_user:")
+        st.page_link(trace, label="Execution Trace", icon=":material/schema:")
     st.markdown(
-        '<div class="sp-sidebar-note">Demand &amp; inventory intelligence<br><br>'
-        'Capstone proof of concept · Inventory inputs are simulated</div>',
+        '<div class="sp-sidebar-note">Demand &amp; inventory intelligence<br>'
+        'AI-driven forecasting and replenishment</div>',
         unsafe_allow_html=True,
     )
 
-# Existing data controls remain active; state.py and API calls are not changed.
+# Product selection, search, run controls and system details are rendered here.
 render_sidebar()
 navigation.run()

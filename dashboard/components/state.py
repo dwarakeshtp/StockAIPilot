@@ -5,6 +5,7 @@ All data comes from the FastAPI backend through :mod:`dashboard.components.api_c
 
 from __future__ import annotations
 
+import html
 import time
 
 import pandas as pd
@@ -151,19 +152,26 @@ def _pick_search_result() -> None:
 
 
 def _render_search(total_items: int) -> None:
-    query = st.text_input(f"Search all {total_items:,} items", placeholder="e.g. FOODS_3_2 "
-                          "or milk", help="Any item of the store/category can be analysed.")
+    query = st.text_input(
+        "Search products",
+        placeholder="e.g. FOODS_3_2 or milk",
+        help=f"Search across all {total_items:,} available items.",
+    )
     if not query:
         return
     page = api().items(search=query, limit=25)
     _remember(page["items"])
     ids = [r["item_id"] for r in page["items"]]
     if not ids:
-        st.caption("No matching items.")
+        st.caption("No matching products.")
         return
-    st.selectbox(f"{page['total']} match(es)", [None, *ids], key=SEARCH_PICK_KEY,
-                 format_func=lambda i: "Choose an item ..." if i is None else product_label(i),
-                 on_change=_pick_search_result)
+    st.selectbox(
+        f"{page['total']} match(es)",
+        [None, *ids],
+        key=SEARCH_PICK_KEY,
+        format_func=lambda i: "Choose a product ..." if i is None else product_label(i),
+        on_change=_pick_search_result,
+    )
 
 
 def _api_unavailable(exc: ApiError) -> None:
@@ -178,43 +186,77 @@ def _api_unavailable(exc: ApiError) -> None:
 
 
 def render_sidebar() -> None:
-    """Sidebar with item picker, search, run controls and system status."""
+    """Compact controls with technical metadata available on demand."""
     try:
         info = system_info()
         demo = demo_items()
     except ApiError as exc:
         _api_unavailable(exc)
         return
+
     items = demo + [i for i in st.session_state.get(EXTRA_ITEMS_KEY, []) if i not in demo]
+    if not items:
+        st.sidebar.warning("No products are available from the API.")
+        return
+
     with st.sidebar:
         st.markdown("### Controls")
         if ITEM_KEY not in st.session_state or st.session_state[ITEM_KEY] not in items:
             st.session_state[ITEM_KEY] = items[0]
+
         st.selectbox("Product", items, key=ITEM_KEY, format_func=product_label)
         _render_search(info["items"])
-        c1, c2 = st.columns(2)
-        if c1.button("Run item", help="Run all four agents for the selected item",
-                     type="primary"):
+
+        run_item_col, run_all_col = st.columns(2)
+        if run_item_col.button(
+            "Run item",
+            help="Run all four agents for the selected product",
+            type="primary",
+            use_container_width=True,
+        ):
             run_pipeline([st.session_state[ITEM_KEY]])
             st.rerun()
-        if c2.button("Run all", help=f"Run the pipeline for the {len(demo)} demo items "
-                                     "as a background job (~30s)"):
+
+        if run_all_col.button(
+            "Run all",
+            help=f"Run the pipeline for all {len(demo)} demo products",
+            use_container_width=True,
+        ):
             run_pipeline(demo)
             st.rerun()
 
         st.divider()
-        st.caption("**Data**")
-        st.caption(f"Source: `{info['data_source']}` - {info['items']:,} items "
-                   f"({len(demo)} demo), {info['history_start']} to {info['history_end']}")
-        st.caption(f"Forecast origin: {info['forecast_origin']} | horizon "
-                   f"{info['horizon_days']} days")
-        st.caption("**Backend**")
-        st.caption(f"API: `{api().base_url}` | LLM: `{info['llm']}`")
-        st.badge("Inventory inputs are simulated", color="orange", icon=":material/science:")
-        st.caption("Product names are illustrative: M5 item codes are anonymised, so each "
-                   "demo code is labelled with a food that fits its sales pattern.")
-        n = len(results())
-        st.caption(f"{n} item result(s) loaded" if n else "No results yet - click **Run all**.")
+        st.badge(
+            "Inventory inputs are simulated",
+            color="orange",
+            icon=":material/science:",
+        )
+
+        # Less frequently used technical details stay hidden until requested.
+        with st.expander("System details", expanded=False):
+            result_count = len(results())
+            data_source = html.escape(str(info["data_source"]))
+            history_start = html.escape(str(info["history_start"]))
+            history_end = html.escape(str(info["history_end"]))
+            forecast_origin = html.escape(str(info["forecast_origin"]))
+            api_url = html.escape(str(api().base_url))
+            llm_name = html.escape(str(info["llm"]))
+
+            st.markdown(
+                f"""<div class="sp-system-details">
+<div class="sp-system-heading">DATA SOURCE</div>
+<div class="sp-system-row"><strong>Source:</strong> <code>{data_source}</code></div>
+<div class="sp-system-row"><strong>Items:</strong> {info["items"]:,} total · {len(demo)} demo</div>
+<div class="sp-system-row"><strong>History:</strong> {history_start} – {history_end}</div>
+<div class="sp-system-row"><strong>Forecast:</strong> {forecast_origin} · {info["horizon_days"]} days</div>
+<div class="sp-system-heading">BACKEND</div>
+<div class="sp-system-row"><strong>API:</strong> <code>{api_url}</code></div>
+<div class="sp-system-row"><strong>LLM:</strong> <code>{llm_name}</code></div>
+<div class="sp-system-row"><strong>Results:</strong> {result_count} loaded</div>
+<div class="sp-system-note">M5 product names are illustrative; item codes are anonymised.</div>
+</div>""",
+                unsafe_allow_html=True,
+            )
 
 
 def require_result() -> PipelineResult | None:
