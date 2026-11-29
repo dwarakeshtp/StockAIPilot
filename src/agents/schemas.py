@@ -79,6 +79,24 @@ class BacktestPoint(BaseModel):
     upper: float
 
 
+class ForecastDriver(BaseModel):
+    """One Prophet component's average contribution over the forecast horizon."""
+
+    component: str
+    mean_contribution: float
+    mean_absolute_contribution: float
+
+
+class ForecastExplanation(BaseModel):
+    """Model-appropriate explanation of the selected forecast."""
+
+    method: Literal[
+        "prophet_components", "arima_structure", "ensemble", "seasonal_naive", "unavailable"
+    ] = "unavailable"
+    summary: str = "Forecast component explanations are unavailable."
+    drivers: list[ForecastDriver] = Field(default_factory=list)
+
+
 class ForecastOutput(BaseModel):
     """Output of the Forecast Agent."""
 
@@ -96,6 +114,7 @@ class ForecastOutput(BaseModel):
     backtest: list[BacktestPoint] = Field(default_factory=list)
     revision_applied: RevisionHint | None = None
     reasoning: list[str] = Field(default_factory=list)
+    explanation: ForecastExplanation = Field(default_factory=ForecastExplanation)
     narrative: str | None = None
 
     @property
