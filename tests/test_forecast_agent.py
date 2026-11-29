@@ -15,15 +15,17 @@ from src.data.features import build_features, build_future_frame, prophet_holida
 @pytest.fixture()
 def inputs(repository):
     item = repository.item_ids[0]
-    clean, _ = clean_item_sales(repository.item_sales(item))
+    raw_sales = repository.item_sales(item)
+    clean, _ = clean_item_sales(raw_sales)
     features = build_features(clean)
     future = build_future_frame(features, repository.future_calendar, 7)
-    return item, features, future, prophet_holidays(features, future)
+    return {"item_id": item, "features": features, "future": future,
+            "holidays": prophet_holidays(features, future), "raw_sales": raw_sales}
 
 
 def test_forecast_agent_output_contract(settings, inputs) -> None:
     agent = ForecastAgent(settings)
-    out = agent.run(*inputs)
+    out = agent.run(**inputs)
     assert isinstance(out, ForecastOutput)
     assert out.model_used in {"arima", "prophet"}
     assert len(out.forecast) == 7
@@ -49,14 +51,14 @@ def test_is_plausible_rejects_exploding_forecast() -> None:
 
 def test_forecast_agent_revision_uses_cache(settings, inputs) -> None:
     agent = ForecastAgent(settings)
-    first = agent.run(*inputs)
+    first = agent.run(**inputs)
     revision = RevisionRequest(hint=RevisionHint.USE_ENSEMBLE, reason="test",
                                previous_model=first.model_used)
-    second = agent.run(*inputs, revision=revision)
+    second = agent.run(**inputs, revision=revision)
     assert second.model_used == "ensemble"
     assert second.revision_applied == RevisionHint.USE_ENSEMBLE
     assert len(agent._cache) == 1
 
-    alt = agent.run(*inputs, revision=RevisionRequest(
+    alt = agent.run(**inputs, revision=RevisionRequest(
         hint=RevisionHint.USE_ALTERNATIVE_MODEL, reason="test", previous_model=first.model_used))
     assert alt.model_used != first.model_used

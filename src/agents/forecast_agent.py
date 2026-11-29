@@ -29,7 +29,12 @@ from src.agents.schemas import (
 )
 from src.config.settings import Settings
 from src.data.features import PROPHET_REGRESSORS
-from src.evaluation.backtest import BacktestResult, ensemble_backtest, rolling_origin_backtest
+from src.evaluation.backtest import (
+    BacktestResult,
+    ensemble_backtest,
+    is_plausible,
+    rolling_origin_backtest,
+)
 from src.models import (
     ARIMAForecaster,
     ProphetForecaster,
@@ -50,13 +55,6 @@ class _ModelRun:
     invalid: set[str] = field(default_factory=set)
 
 
-def is_plausible(forecast: pd.DataFrame, history_units: pd.Series, factor: float = 10.0) -> bool:
-    """A forecast is plausible if finite and below ``factor`` x the historical maximum."""
-    cap = factor * max(float(history_units.max()), 1.0)
-    values = forecast[["yhat", "lower", "upper"]].to_numpy(dtype=float)
-    return bool(np.isfinite(values).all() and forecast["yhat"].max() <= cap)
-
-
 class ForecastAgent(BaseAgent):
     """Produces the 7-day demand forecast for one item."""
 
@@ -65,9 +63,10 @@ class ForecastAgent(BaseAgent):
 
     def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
         super().__init__(settings, llm)
-        self._cache: dict[str, _ModelRun] = {}
+        self._cache: dict[tuple[object, ...], _ModelRun] = {}
 
-    def _factories(self, holidays: pd.DataFrame, arima_order: tuple[int, int, int]) -> dict:
+    def _factories(self, holidays: pd.DataFrame,
+                   arima_order: tuple[int, int, int] | None) -> dict:
         cfg = self.settings.forecast
         return {
             NAIVE_NAME: lambda: SeasonalNaiveForecaster(cfg.seasonal_period, cfg.interval_width),
@@ -75,6 +74,7 @@ class ForecastAgent(BaseAgent):
                 order=arima_order,
                 seasonal_order=cfg.arima_seasonal_order,
                 seasonal_period=cfg.seasonal_period,
+                order_grid=cfg.arima_order_grid,
                 fit_window=cfg.arima_fit_window,
                 interval_width=cfg.interval_width,
             ),
@@ -87,12 +87,21 @@ class ForecastAgent(BaseAgent):
         }
 
     def _run_models(
-        self, item_id: str, features: pd.DataFrame, future: pd.DataFrame, holidays: pd.DataFrame
+        self, item_id: str, features: pd.DataFrame, future: pd.DataFrame, holidays: pd.DataFrame,
+        *, raw_sales: pd.DataFrame,
     ) -> _ModelRun:
-        key = f"{item_id}:{features['date'].max()}:{len(features)}:{features['y'].sum():.1f}"
+        def frame_key(frame: pd.DataFrame) -> tuple[object, ...]:
+            return (tuple(frame.columns), tuple(str(dtype) for dtype in frame.dtypes),
+                    pd.util.hash_pandas_object(frame, index=True).to_numpy().tobytes())
+
+        cfg = self.settings.forecast
+        key = (item_id, frame_key(raw_sales), frame_key(features), frame_key(future),
+               frame_key(holidays), cfg.horizon, cfg.backtest_folds, cfg.interval_width,
+               cfg.seasonal_period, cfg.arima_fit_window,
+               tuple(tuple(order) for order in cfg.arima_order_grid),
+               cfg.arima_seasonal_order)
         if key in self._cache:
             return self._cache[key]
-        cfg = self.settings.forecast
         selector = ARIMAForecaster(
             seasonal_order=cfg.arima_seasonal_order,
             seasonal_period=cfg.seasonal_period,
@@ -100,20 +109,23 @@ class ForecastAgent(BaseAgent):
             fit_window=cfg.arima_fit_window,
         )
         arima_order = selector.select_order(features)
-        factories = self._factories(holidays, arima_order)
+        backtest_factories = self._factories(holidays, None)
+        live_factories = self._factories(holidays, arima_order)
         run = _ModelRun(arima_order=arima_order)
         regressors = list(PROPHET_REGRESSORS)
-        for name, factory in factories.items():
+        for name, factory in backtest_factories.items():
             run.backtests[name] = rolling_origin_backtest(
-                factory, features, cfg.horizon, cfg.backtest_folds, regressors, model_name=name
+                factory, raw_sales, cfg.horizon, cfg.backtest_folds, regressors, model_name=name
             )
-            run.forecasts[name] = factory().fit(features).predict(future[["date", *regressors]])
+            run.forecasts[name] = live_factories[name]().fit(features).predict(
+                future[["date", *regressors]])
             if not is_plausible(run.forecasts[name], features["units"]):
                 run.invalid.add(name)
                 self.logger.warning("implausible_forecast_excluded", item_id=item_id, model=name)
         members = [m for m in PRIMARY_MODELS if m not in run.invalid] or [NAIVE_NAME]
         run.backtests[ENSEMBLE_NAME] = ensemble_backtest(
-            [run.backtests[m] for m in members], name=ENSEMBLE_NAME
+            [run.backtests[m] for m in PRIMARY_MODELS], name=ENSEMBLE_NAME,
+            fallback=run.backtests[NAIVE_NAME]
         )
         run.forecasts[ENSEMBLE_NAME] = average_forecasts([run.forecasts[m] for m in members])
         self._cache[key] = run
@@ -160,6 +172,8 @@ class ForecastAgent(BaseAgent):
         future: pd.DataFrame,
         holidays: pd.DataFrame,
         revision: RevisionRequest | None = None,
+        *,
+        raw_sales: pd.DataFrame,
     ) -> ForecastOutput:
         """Forecast demand for ``item_id``.
 
@@ -173,7 +187,7 @@ class ForecastAgent(BaseAgent):
         Returns:
             A validated :class:`ForecastOutput`.
         """
-        run = self._run_models(item_id, features, future, holidays)
+        run = self._run_models(item_id, features, future, holidays, raw_sales=raw_sales)
         model_used, reasoning = self._select(run, revision)
         reasoning.insert(0, f"ARIMA order selected by AIC: {run.arima_order} x "
                             f"{self.settings.forecast.arima_seasonal_order}"

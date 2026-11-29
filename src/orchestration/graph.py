@@ -104,7 +104,8 @@ def _make_nodes(deps: PipelineDependencies) -> dict[str, Any]:
 
     def forecast(state: dict[str, Any]) -> dict[str, Any]:
         out = deps.forecast_agent.run(state["item_id"], state["features"], state["future"],
-                                      state["holidays"], revision=state.get("revision_request"))
+                                      state["holidays"], revision=state.get("revision_request"),
+                                      raw_sales=state["raw_sales"])
         return {"forecast": out}
 
     def risk(state: dict[str, Any]) -> dict[str, Any]:

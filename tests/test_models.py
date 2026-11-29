@@ -43,6 +43,7 @@ def test_metrics_handle_nan_and_zero() -> None:
     m = compute_metrics([np.nan, 0, 0], [1, 2, 3])
     assert m.n == 2
     assert m.mape is None and m.wape is None
+    assert compute_metrics([1, np.inf], [1, 2]).n == 1
     with pytest.raises(ValueError):
         compute_metrics([1, 2], [1])
 
@@ -96,19 +97,23 @@ def test_ensemble_averages_members(features, future) -> None:
     assert np.allclose(ens["yhat"], (a + b) / 2)
 
 
-def test_rolling_backtest_and_ensemble(features) -> None:
-    res_naive = rolling_origin_backtest(SeasonalNaiveForecaster, features, 7, 3)
+def test_rolling_backtest_and_ensemble(features, synthetic_dataset) -> None:
+    item = synthetic_dataset.item_ids[1]
+    raw_sales = synthetic_dataset.sales[synthetic_dataset.sales["item_id"] == item]
+    res_naive = rolling_origin_backtest(SeasonalNaiveForecaster, raw_sales, 7, 3)
     res_arima = rolling_origin_backtest(
-        lambda: ARIMAForecaster(order=(1, 0, 1), fit_window=200), features, 7, 3
+        lambda: ARIMAForecaster(order=(1, 0, 1), fit_window=200), raw_sales, 7, 3
     )
     assert len(res_naive.predictions) == 21
     assert res_naive.predictions["fold"].nunique() == 3
     assert res_naive.metrics.n > 0
-    ens = ensemble_backtest([res_naive, res_arima])
+    ens = ensemble_backtest([res_naive, res_arima], fallback=res_naive)
     assert len(ens.predictions) == 21
     assert ens.metrics.mae >= 0
 
 
-def test_backtest_rejects_short_history(features) -> None:
+def test_backtest_rejects_short_history(features, synthetic_dataset) -> None:
+    item = synthetic_dataset.item_ids[1]
+    raw_sales = synthetic_dataset.sales[synthetic_dataset.sales["item_id"] == item].head(40)
     with pytest.raises(ValueError):
-        rolling_origin_backtest(SeasonalNaiveForecaster, features.head(40), 7, 4)
+        rolling_origin_backtest(SeasonalNaiveForecaster, raw_sales, 7, 4)
