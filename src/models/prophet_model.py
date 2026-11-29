@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import logging as std_logging
+import threading
 from collections.abc import Sequence
 from typing import Self
 
+import numpy as np
 import pandas as pd
 
 from src.models.base import BaseForecaster
 
 std_logging.getLogger("cmdstanpy").disabled = True
 std_logging.getLogger("prophet").setLevel(std_logging.ERROR)
+
+# Prophet samples its intervals from NumPy's global generator.
+_GLOBAL_RNG_LOCK = threading.Lock()
 
 
 class ProphetForecaster(BaseForecaster):
@@ -26,12 +31,14 @@ class ProphetForecaster(BaseForecaster):
         interval_width: float = 0.8,
         uncertainty_samples: int = 300,
         yearly_seasonality: bool | str = "auto",
+        random_seed: int | None = None,
     ) -> None:
         super().__init__(interval_width)
         self.holidays = holidays if holidays is not None and not holidays.empty else None
         self.regressors = list(regressors)
         self.uncertainty_samples = uncertainty_samples
         self.yearly_seasonality = yearly_seasonality
+        self.random_seed = random_seed
         self._model = None
         self._active_regressors: list[str] = []
 
@@ -67,12 +74,24 @@ class ProphetForecaster(BaseForecaster):
         self._fitted = True
         return self
 
+    def _seeded_predict(self, frame: pd.DataFrame) -> pd.DataFrame:
+        """Predict with reproducible intervals, leaving the global generator untouched."""
+        if self.random_seed is None:
+            return self._model.predict(frame)
+        with _GLOBAL_RNG_LOCK:
+            state = np.random.get_state()
+            np.random.seed(self.random_seed)
+            try:
+                return self._model.predict(frame)
+            finally:
+                np.random.set_state(state)
+
     def _predict(self, future: pd.DataFrame) -> pd.DataFrame:
         frame = future.rename(columns={"date": "ds"}).copy()
         for reg in self._active_regressors:
             if reg not in frame.columns:
                 raise ValueError(f"Future frame is missing regressor '{reg}'")
-        pred = self._model.predict(frame[["ds", *self._active_regressors]])
+        pred = self._seeded_predict(frame[["ds", *self._active_regressors]])
         return pd.DataFrame(
             {"date": pred["ds"], "yhat": pred["yhat"], "lower": pred["yhat_lower"],
              "upper": pred["yhat_upper"]}

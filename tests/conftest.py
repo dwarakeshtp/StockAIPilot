@@ -34,8 +34,10 @@ def make_test_settings(tmp_path: Path) -> Settings:
     outputs = base.outputs.model_copy(update={"root": tmp_path / "outputs"})
     database = base.database.model_copy(
         update={"url": f"sqlite:///{tmp_path / 'db' / 'test.db'}", "init_on_startup": False})
+    performance = base.performance.model_copy(update={"max_workers": 1})
     return base.model_copy(update={"data": data, "forecast": forecast, "llm": llm,
-                                   "outputs": outputs, "database": database})
+                                   "outputs": outputs, "database": database,
+                                   "performance": performance})
 
 
 @pytest.fixture(scope="session")

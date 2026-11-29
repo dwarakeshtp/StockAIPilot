@@ -104,7 +104,10 @@ def main() -> int:
     if not results:
         print("No saved results - running the pipeline first ...")
         runner = PipelineRunner(settings, repository=repo)
-        results = runner.run_items()
+        try:
+            results = runner.run_items()
+        finally:
+            runner.close()
         runner.save_results(results)
 
     t0 = time.perf_counter()

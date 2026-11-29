@@ -59,7 +59,8 @@ simulated inventory parameters (`data/simulated/`) and the product catalog
 too.
 
 In the dashboard, click **Run all** to run the agents for the 12 demo items as a background
-job (about 30 s), or use **Search all items** to analyse any other SKU. The API reference
+job (about 10 s: batches of 4 or more items run in parallel worker processes), or use
+**Search all items** to analyse any other SKU. The API reference
 with curl examples is in [docs/api.md](docs/api.md).
 
 <details>
@@ -89,6 +90,28 @@ Fallbacks run in order: primary provider, then the secondary provider (if
 `LLM_ENABLE_FALLBACK=true`), then deterministic templates. Any LLM sentence that contains a
 number not present in the agent facts is rejected (grounding check) and replaced by the
 template.
+
+Token usage is kept low: once the Critic's verdict is final, a single call writes the
+explanation and the Forecast, Risk and Inventory narratives together (`llm.narration:
+batched`). Facts are sent once, as compact JSON, and nothing is generated for drafts the
+Critic sends back for revision. That is 1 call per item instead of about 4, and about 56%
+fewer prompt tokens. Identical prompts are served from an in-memory LRU cache. Set
+`llm.narration: per_agent` to restore one call per agent.
+
+## Performance
+
+Forecasting dominates run time (ARIMA order selection and backtests). The speed-ups below
+leave every number unchanged; they are configured in the `performance` section of
+`config/settings.yaml`:
+
+* The ARIMA fit from order selection is reused as the final model, and parameter standard
+  errors (never used) are skipped.
+* Batches of 4 or more items run in worker processes, up to 4 by default
+  (`STOCKPILOT_MAX_WORKERS`, 1 = sequential). The 12 demo items take about 10 s instead of
+  about 30 s. If workers cannot start, the batch runs in-process.
+* Model runs are cached per item, so Critic revisions and re-runs on unchanged data skip
+  refitting.
+* Prophet intervals are sampled with a fixed seed, so confidence scores are reproducible.
 
 ## Command line
 
@@ -174,6 +197,7 @@ outputs/                    traces, logs, evaluation (generated)
   suspected stockouts and excluded from training.
 * One store and one category (all 1,437 FOODS SKUs are in the database; 12 named demo
   SKUs) and a 7-day horizon, as scoped for a POC.
-* No authentication on the API, and agent runs are serialised (one at a time). Postgres,
+* No authentication on the API. In-process agent runs are serialised (one at a time); only
+  multi-item jobs fan out to worker processes. Postgres,
   Docker and scheduled runs are natural next steps; only the SQLAlchemy URL would change for
   Postgres.

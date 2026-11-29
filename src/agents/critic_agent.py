@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Any
 
 from src.agents.base_agent import BaseAgent
-from src.agents.grounding import check_grounding
+from src.agents.forecast_agent import ForecastAgent
+from src.agents.inventory_agent import InventoryAgent
 from src.agents.llm_client import LLMClient
-from src.agents.prompts import CRITIC_SYSTEM, critic_prompt
+from src.agents.narration import EXPLANATION, write_up
+from src.agents.prompts import EXPLANATION_SPEC, compact_facts
+from src.agents.risk_agent import RiskAgent
 from src.agents.schemas import (
     CriticOutput,
     ForecastOutput,
@@ -24,6 +28,10 @@ from src.config.settings import Settings
 from src.data.quality import DataQualityReport
 
 _SEVERITY_ORDER = {"CRITICAL": 0, "WARNING": 1, "INFO": 2}
+NARRATED_AGENTS: dict[str, type[BaseAgent]] = {
+    "forecast": ForecastAgent, "risk": RiskAgent, "inventory": InventoryAgent,
+}
+ALL_SECTIONS: tuple[str, ...] = tuple(NARRATED_AGENTS)
 
 
 class CriticAgent(BaseAgent):
@@ -109,7 +117,8 @@ class CriticAgent(BaseAgent):
             "lead_time_days": inv.params.lead_time_days,
             "service_level": inv.service_level,
             "verdict": verdict.value,
-            "validation_issues": [f"{i.severity}: {i.message}" for i in issues],
+            "validation_issues": [f"{i.severity}: {i.message}" for i in issues
+                                  if i.severity != "INFO"],
             "inventory_inputs_simulated": inv.params.is_simulated,
         }
 
@@ -137,6 +146,25 @@ class CriticAgent(BaseAgent):
                      "requires human approval.")
         return " ".join(parts)
 
+    def _pending_narratives(self, outputs: dict[str, Any], narrate: Collection[str]) -> list[str]:
+        llm = self.settings.llm
+        if llm.narration != "batched" or not llm.narrate_all_agents:
+            return []
+        return [s for s in ALL_SECTIONS if s in narrate and outputs[s].narrative is None]
+
+    @staticmethod
+    def _writeup_facts(critic_facts: dict[str, Any], outputs: dict[str, Any],
+                       sections: list[str]) -> dict[str, Any]:
+        """Critic facts plus the extra facts each narrated agent needs, without duplicates."""
+        merged = dict(critic_facts)
+        for section in sections:
+            for key, value in NARRATED_AGENTS[section].narrative_facts(outputs[section]).items():
+                if key not in merged:
+                    merged[key] = value
+                elif merged[key] != value:
+                    merged[f"{section}_{key}"] = value
+        return compact_facts(merged)
+
     def run(
         self,
         item_id: str,
@@ -147,8 +175,13 @@ class CriticAgent(BaseAgent):
         history_max: float,
         revision_count: int = 0,
         product_name: str | None = None,
+        narrate: Collection[str] = ALL_SECTIONS,
     ) -> CriticOutput:
         """Validate all outputs and produce the final recommendation.
+
+        Once the verdict is final, one LLM call writes the explanation plus the
+        narratives of the agents in ``narrate`` that have none yet (batched mode);
+        those narratives are set on the agent outputs in place.
 
         Args:
             item_id: Item identifier.
@@ -159,6 +192,7 @@ class CriticAgent(BaseAgent):
             history_max: Maximum historical daily units (for plausibility checks).
             revision_count: Number of forecast revisions already performed.
             product_name: Display name used in the headline and explanation.
+            narrate: Agent outputs (``forecast``, ``risk``, ``inventory``) to narrate.
 
         Returns:
             A validated :class:`CriticOutput`.
@@ -169,19 +203,29 @@ class CriticAgent(BaseAgent):
         issues = self.validate(ctx)
         verdict, revision = self.decide(issues, revision_count, forecast.model_used)
 
-        facts = self._facts(forecast, risk, inventory, verdict, issues, product_name)
         explanation, source, grounded, ungrounded = None, "template", True, []
         self.last_llm_provider = None
         if verdict != Verdict.NEEDS_REVISION and self.llm.available:
-            text = self.llm.complete(CRITIC_SYSTEM, critic_prompt(facts))
-            if text:
-                grounded, ungrounded = check_grounding(text, facts)
-                if grounded:
-                    explanation = text
-                    self.last_llm_provider = self.llm.last_provider
-                    source = f"llm:{self.last_llm_provider}"
-                else:
-                    self.logger.warning("critic_explanation_ungrounded", numbers=ungrounded[:10])
+            outputs = {"forecast": forecast, "risk": risk, "inventory": inventory}
+            pending = self._pending_narratives(outputs, narrate)
+            facts = self._writeup_facts(
+                self._facts(forecast, risk, inventory, verdict, issues, product_name),
+                outputs, pending)
+            specs = {EXPLANATION: EXPLANATION_SPEC}
+            specs.update({s: f"2 sentences. {NARRATED_AGENTS[s].narrative_task}"
+                          for s in pending})
+            result = write_up(self.llm, facts, specs)
+            for section in pending:
+                outputs[section].narrative = result.sections.get(section)
+            if EXPLANATION in result.sections:
+                explanation = result.sections[EXPLANATION]
+                self.last_llm_provider = result.provider
+                source = f"llm:{result.provider}"
+            elif EXPLANATION in result.rejected:
+                grounded, ungrounded = False, result.rejected[EXPLANATION]
+            if result.rejected:
+                self.logger.warning("writeup_sections_ungrounded",
+                                    numbers={k: v[:10] for k, v in result.rejected.items()})
         if explanation is None:
             explanation = self._template_explanation(forecast, risk, inventory, verdict, issues,
                                                      product_name)

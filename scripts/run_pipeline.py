@@ -34,9 +34,12 @@ def main() -> int:
     print(f"Data source: {runner.repository.source} | LLM: {runner.llm_description}")
 
     t0 = time.perf_counter()
-    results = runner.run_items(
-        args.items, progress=lambda i, n, item: print(f"[{i}/{n}] {item} ...", flush=True)
-    )
+    try:
+        results = runner.run_items(
+            args.items, progress=lambda i, n, item: print(f"[{i}/{n}] {item} done", flush=True)
+        )
+    finally:
+        runner.close()
     runner.save_results(results)
 
     print(f"\n{'product':<26}{'item':<14}{'model':<10}{'risk':<8}{'conf':>6}  "

@@ -8,12 +8,15 @@ Responsibilities
 3. Refit on the full history and produce the horizon forecast with intervals.
 4. Report MAE / RMSE / MAPE / WAPE, model agreement and reasoning steps.
 
-Model runs are cached per item so a Critic-requested revision only re-selects.
+Model runs are cached per item (bounded LRU) so a Critic-requested revision or a
+re-run on unchanged data only re-selects.
 """
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -32,6 +35,7 @@ from src.data.features import PROPHET_REGRESSORS
 from src.evaluation.backtest import BacktestResult, ensemble_backtest, rolling_origin_backtest
 from src.models import (
     ARIMAForecaster,
+    BaseForecaster,
     ProphetForecaster,
     SeasonalNaiveForecaster,
     average_forecasts,
@@ -62,53 +66,77 @@ class ForecastAgent(BaseAgent):
 
     name = "forecast_agent"
     role = "Forecast Agent - demand forecasting specialist"
+    narrative_task = "Summarise the 7-day demand forecast and how reliable the chosen model was."
 
     def __init__(self, settings: Settings, llm: LLMClient | None = None) -> None:
         super().__init__(settings, llm)
-        self._cache: dict[str, _ModelRun] = {}
+        self._cache: OrderedDict[str, _ModelRun] = OrderedDict()
+
+    def _arima(self, order: tuple[int, int, int] | None = None) -> ARIMAForecaster:
+        cfg = self.settings.forecast
+        return ARIMAForecaster(
+            order=order,
+            seasonal_order=cfg.arima_seasonal_order,
+            seasonal_period=cfg.seasonal_period,
+            order_grid=cfg.arima_order_grid,
+            fit_window=cfg.arima_fit_window,
+            interval_width=cfg.interval_width,
+        )
 
     def _factories(self, holidays: pd.DataFrame, arima_order: tuple[int, int, int]) -> dict:
         cfg = self.settings.forecast
         return {
             NAIVE_NAME: lambda: SeasonalNaiveForecaster(cfg.seasonal_period, cfg.interval_width),
-            "arima": lambda: ARIMAForecaster(
-                order=arima_order,
-                seasonal_order=cfg.arima_seasonal_order,
-                seasonal_period=cfg.seasonal_period,
-                fit_window=cfg.arima_fit_window,
-                interval_width=cfg.interval_width,
-            ),
+            "arima": lambda: self._arima(arima_order),
             "prophet": lambda: ProphetForecaster(
                 holidays=holidays,
                 regressors=PROPHET_REGRESSORS,
                 interval_width=cfg.interval_width,
                 uncertainty_samples=cfg.prophet_uncertainty_samples,
+                random_seed=self.settings.data.random_seed,
             ),
         }
+
+    def _cached(self, key: str) -> _ModelRun | None:
+        run = self._cache.get(key)
+        if run is not None:
+            self._cache.move_to_end(key)
+        return run
+
+    def _remember(self, key: str, run: _ModelRun) -> None:
+        limit = self.settings.performance.forecast_cache_size
+        if limit <= 0:
+            return
+        self._cache[key] = run
+        while len(self._cache) > limit:
+            self._cache.popitem(last=False)
 
     def _run_models(
         self, item_id: str, features: pd.DataFrame, future: pd.DataFrame, holidays: pd.DataFrame
     ) -> _ModelRun:
         key = f"{item_id}:{features['date'].max()}:{len(features)}:{features['y'].sum():.1f}"
-        if key in self._cache:
-            return self._cache[key]
+        cached = self._cached(key)
+        if cached is not None:
+            return cached
         cfg = self.settings.forecast
-        selector = ARIMAForecaster(
-            seasonal_order=cfg.arima_seasonal_order,
-            seasonal_period=cfg.seasonal_period,
-            order_grid=cfg.arima_order_grid,
-            fit_window=cfg.arima_fit_window,
-        )
-        arima_order = selector.select_order(features)
+        arima = self._arima()
+        arima_order = arima.select_order(features)
+        arima.order = arima_order
         factories = self._factories(holidays, arima_order)
         run = _ModelRun(arima_order=arima_order)
         regressors = list(PROPHET_REGRESSORS)
-        for name, factory in factories.items():
+        # The selector already holds the fit of the chosen order, so it is the final model.
+        finals: dict[str, BaseForecaster] = {
+            NAIVE_NAME: factories[NAIVE_NAME](), "arima": arima, "prophet": factories["prophet"](),
+        }
+        for name, final in finals.items():
             run.backtests[name] = rolling_origin_backtest(
-                factory, features, cfg.horizon, cfg.backtest_folds, regressors, model_name=name
+                factories[name], features, cfg.horizon, cfg.backtest_folds, regressors,
+                model_name=name,
             )
-            run.forecasts[name] = factory().fit(features).predict(future[["date", *regressors]])
-            if not is_plausible(run.forecasts[name], features["units"]):
+            forecast = final.fit(features).predict(future[["date", *regressors]])
+            run.forecasts[name] = forecast
+            if not is_plausible(forecast, features["units"]):
                 run.invalid.add(name)
                 self.logger.warning("implausible_forecast_excluded", item_id=item_id, model=name)
         members = [m for m in PRIMARY_MODELS if m not in run.invalid] or [NAIVE_NAME]
@@ -116,7 +144,7 @@ class ForecastAgent(BaseAgent):
             [run.backtests[m] for m in members], name=ENSEMBLE_NAME
         )
         run.forecasts[ENSEMBLE_NAME] = average_forecasts([run.forecasts[m] for m in members])
-        self._cache[key] = run
+        self._remember(key, run)
         return run
 
     def _metric(self, result: BacktestResult) -> float:
@@ -144,6 +172,23 @@ class ForecastAgent(BaseAgent):
         notes.append(f"Critic requested alternative model ({revision.reason}); "
                      f"switching to {alternatives[0]}.")
         return alternatives[0], notes
+
+    @staticmethod
+    def narrative_facts(output: ForecastOutput) -> dict[str, Any]:
+        """Facts behind the forecast narrative (keys shared with the Critic facts)."""
+        metrics = output.selected_metrics
+        return {
+            "item_id": output.item_id,
+            "forecast_model": output.model_used,
+            "forecast_7d_total_units": round(output.total_forecast, 1),
+            "mean_daily_demand": round(output.mean_daily_demand, 1),
+            "backtest_mae": metrics.mae,
+            "backtest_mape": metrics.mape,
+            "backtest_wape": metrics.wape,
+            "skill_vs_naive": output.skill_vs_naive,
+            "arima_prophet_agreement": round(output.model_agreement_pct, 2),
+            "horizon_days": output.horizon,
+        }
 
     @staticmethod
     def _points(frame: pd.DataFrame) -> list[ForecastPoint]:
@@ -220,21 +265,7 @@ class ForecastAgent(BaseAgent):
             revision_applied=revision.hint if revision else None,
             reasoning=reasoning,
         )
-        output.narrative = self.narrate(
-            "Summarise the 7-day demand forecast and how reliable the chosen model was.",
-            {
-                "item_id": item_id,
-                "model_used": model_used,
-                "forecast_total_units_7d": round(output.total_forecast, 1),
-                "mean_daily_demand": round(output.mean_daily_demand, 1),
-                "backtest_mae": selected.metrics.mae,
-                "backtest_mape": selected.metrics.mape,
-                "backtest_wape": selected.metrics.wape,
-                "skill_vs_naive": skill,
-                "arima_prophet_agreement": round(agreement, 2),
-                "horizon_days": self.settings.forecast.horizon,
-            },
-        )
+        output.narrative = self.narrate_output(output)
         self.logger.info("forecast_completed", item_id=item_id, model=model_used,
                          mae=selected.metrics.mae, agreement=round(agreement, 3))
         return output

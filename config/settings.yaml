@@ -71,8 +71,14 @@ llm:
   provider: none
   temperature: 0.2
   timeout_seconds: 30
-  max_tokens: 400
+  # Reply cap; the batched write-up (explanation + 3 narratives) needs about 350.
+  max_tokens: 500
   narrate_all_agents: true
+  # batched = one LLM call per decision (Critic explanation + agent narratives);
+  # per_agent = one call per agent plus one for the Critic (about 3x the prompt tokens).
+  narration: batched
+  # Identical prompts are answered from an in-memory LRU cache of this many replies.
+  cache_size: 256
 
 outputs:
   root: outputs
@@ -85,6 +91,15 @@ database:
   init_on_startup: true
   # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 12-item seed.
   init_source: auto
+
+# Speed-ups that never change results. Override max_workers with STOCKPILOT_MAX_WORKERS.
+performance:
+  # Worker processes for multi-item runs: 0 = auto (up to 4), 1 = sequential.
+  max_workers: 0
+  # Smaller batches run in-process (starting a worker takes a few seconds).
+  min_batch_for_workers: 4
+  # Per-item model runs kept in memory for Critic revisions and re-runs.
+  forecast_cache_size: 128
 
 # FastAPI backend. The dashboard calls base_url (override with STOCKPILOT_API_URL).
 api:
