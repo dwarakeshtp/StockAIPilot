@@ -44,6 +44,8 @@ class ARIMAForecaster(BaseForecaster):
         self.aic: float | None = None
         self.stable: bool = True
         self._result = None
+        self._selection_y: pd.Series | None = None
+        self._selection_fits: dict[Order, object] = {}
 
     def _fit_order(self, y: pd.Series, order: Order, enforce: bool = False):
         trend = "c" if order[1] == 0 else None
@@ -57,7 +59,8 @@ class ARIMAForecaster(BaseForecaster):
         )
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            return model.fit(disp=False, maxiter=60)
+            # Parameter standard errors are never used; skipping them leaves forecasts unchanged.
+            return model.fit(disp=False, maxiter=60, cov_type="none")
 
     def _is_sane(self, result, y: pd.Series, steps: int = 28) -> bool:
         """Reject fits whose forecasts are non-finite or wildly above history."""
@@ -71,9 +74,14 @@ class ARIMAForecaster(BaseForecaster):
         )
 
     def select_order(self, history: pd.DataFrame) -> Order:
-        """Return the grid order with the lowest AIC among numerically sane fits."""
+        """Return the grid order with the lowest AIC among numerically sane fits.
+
+        The sane fits are kept so a following :meth:`fit` on the same history
+        reuses the winning fit instead of estimating it again.
+        """
         y = self._target(history)
         best_order, best_aic = self.order_grid[0], np.inf
+        self._selection_y, self._selection_fits = y, {}
         for order in self.order_grid:
             try:
                 result = self._fit_order(y, order)
@@ -82,9 +90,15 @@ class ARIMAForecaster(BaseForecaster):
                     continue
             except (ValueError, np.linalg.LinAlgError):
                 continue
+            self._selection_fits[order] = result
             if np.isfinite(aic) and aic < best_aic:
                 best_order, best_aic = order, aic
         return best_order
+
+    def _reusable_fit(self, y: pd.Series, order: Order, enforce: bool):
+        if enforce or self._selection_y is None or not y.equals(self._selection_y):
+            return None
+        return self._selection_fits.get(order)
 
     def _target(self, history: pd.DataFrame) -> pd.Series:
         self._require_columns(history, ("date", "y"))
@@ -105,13 +119,15 @@ class ARIMAForecaster(BaseForecaster):
         result, used, stable = None, order, False
         for candidate, enforce in attempts:
             try:
-                fitted = self._fit_order(y, candidate, enforce)
+                fitted = (self._reusable_fit(y, candidate, enforce)
+                          or self._fit_order(y, candidate, enforce))
             except (ValueError, np.linalg.LinAlgError):
                 continue
             result, used = fitted, candidate
             if self._is_sane(fitted, y):
                 stable = True
                 break
+        self._selection_y, self._selection_fits = None, {}
         if result is None:
             raise ValueError("ARIMA could not be fitted")
         self.stable = stable

@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import hashlib
 from abc import ABC, abstractmethod
+from collections import OrderedDict
+from typing import Any
 
 from src.config.settings import LLMSettings
 from src.logging.logger import get_logger
@@ -71,7 +73,8 @@ class OpenAICompatibleClient(LLMClient):
         base_url: str,
         temperature: float = 0.2,
         timeout_seconds: int = 30,
-        max_tokens: int = 400,
+        max_tokens: int = 500,
+        cache_size: int = 256,
     ) -> None:
         self.provider = provider
         self.model = model
@@ -85,7 +88,13 @@ class OpenAICompatibleClient(LLMClient):
             "max_retries": 1,
         }
         self._chat = None
-        self._cache: dict[str, str] = {}
+        self._cache: OrderedDict[str, str] = OrderedDict()
+        self._cache_size = cache_size
+        self.usage = {"calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0}
+
+    def __getstate__(self) -> dict[str, Any]:
+        # The LangChain client holds HTTP connections; worker processes rebuild it lazily.
+        return {**self.__dict__, "_chat": None}
 
     def _client(self):
         if self._chat is None:
@@ -95,10 +104,19 @@ class OpenAICompatibleClient(LLMClient):
             self._chat = ChatOpenAI(default_headers=headers, **self._kwargs)
         return self._chat
 
+    def _remember(self, key: str, text: str) -> None:
+        if self._cache_size <= 0:
+            return
+        self._cache[key] = text
+        if len(self._cache) > self._cache_size:
+            self._cache.popitem(last=False)
+
     def complete(self, system: str, user: str) -> str | None:
         """Call the model; cache identical prompts; return ``None`` on any failure."""
         key = hashlib.sha256(f"{system}\n---\n{user}".encode()).hexdigest()
         if key in self._cache:
+            self._cache.move_to_end(key)
+            self.usage["cache_hits"] += 1
             return self._cache[key]
         try:
             from langchain_core.messages import HumanMessage, SystemMessage
@@ -110,11 +128,16 @@ class OpenAICompatibleClient(LLMClient):
             logger.warning("llm_call_failed", provider=self.provider, model=self.model,
                            error=str(exc)[:300])
             return None
+        tokens = getattr(reply, "usage_metadata", None) or {}
+        self.usage["calls"] += 1
+        self.usage["input_tokens"] += int(tokens.get("input_tokens", 0) or 0)
+        self.usage["output_tokens"] += int(tokens.get("output_tokens", 0) or 0)
         if not text:
             return None
-        self._cache[key] = text
+        self._remember(key, text)
         logger.info("llm_call_succeeded", provider=self.provider, model=self.model,
-                    chars=len(text))
+                    chars=len(text), input_tokens=tokens.get("input_tokens"),
+                    output_tokens=tokens.get("output_tokens"))
         return text
 
 
@@ -165,14 +188,14 @@ def build_llm_client(cfg: LLMSettings) -> LLMClient:
             return None
         return OpenAICompatibleClient("openrouter", cfg.openrouter_api_key, cfg.openrouter_model,
                                       cfg.openrouter_base_url, cfg.temperature,
-                                      cfg.timeout_seconds, cfg.max_tokens)
+                                      cfg.timeout_seconds, cfg.max_tokens, cfg.cache_size)
 
     def cohere() -> LLMClient | None:
         if not cfg.cohere_api_key:
             return None
         return OpenAICompatibleClient("cohere", cfg.cohere_api_key, cfg.cohere_model,
                                       COHERE_COMPAT_BASE_URL, cfg.temperature,
-                                      cfg.timeout_seconds, cfg.max_tokens)
+                                      cfg.timeout_seconds, cfg.max_tokens, cfg.cache_size)
 
     if cfg.provider == "none":
         return TemplateLLMClient()

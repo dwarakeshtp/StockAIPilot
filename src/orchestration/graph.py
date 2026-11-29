@@ -22,7 +22,7 @@ from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 
-from src.agents.critic_agent import CriticAgent
+from src.agents.critic_agent import ALL_SECTIONS, CriticAgent
 from src.agents.forecast_agent import ForecastAgent
 from src.agents.inventory_agent import InventoryAgent
 from src.agents.llm_client import LLMClient, build_llm_client
@@ -77,8 +77,12 @@ class PipelineDependencies:
         )
 
 
-def _make_nodes(deps: PipelineDependencies) -> dict[str, Any]:
-    """Create the traced node functions bound to ``deps``."""
+def _make_nodes(deps: PipelineDependencies,
+                narrate: tuple[str, ...] = ALL_SECTIONS) -> dict[str, Any]:
+    """Create the traced node functions bound to ``deps``.
+
+    ``narrate`` lists the agent outputs the Critic narrates in its write-up.
+    """
     horizon = deps.settings.forecast.horizon
 
     def ingest(state: dict[str, Any]) -> dict[str, Any]:
@@ -122,8 +126,9 @@ def _make_nodes(deps: PipelineDependencies) -> dict[str, Any]:
         out = deps.critic_agent.run(state["item_id"], state["forecast"], state["risk"],
                                     state["inventory"], state["data_quality"],
                                     state["history_max"], revision_count=revisions,
-                                    product_name=state.get("product_name"))
+                                    product_name=state.get("product_name"), narrate=narrate)
         update: dict[str, Any] = {"critic": out, "revision_request": out.revision_request}
+        update.update({s: state[s] for s in narrate})
         if out.verdict == Verdict.NEEDS_REVISION:
             update["revision_count"] = revisions + 1
         return update
@@ -206,8 +211,11 @@ def build_pipeline_graph(deps: PipelineDependencies):
 
 
 def build_what_if_graph(deps: PipelineDependencies):
-    """Compile the inventory -> critic graph used for what-if re-planning."""
-    nodes = _make_nodes(deps)
+    """Compile the inventory -> critic graph used for what-if re-planning.
+
+    The forecast and risk outputs are reused, so only the inventory plan is narrated.
+    """
+    nodes = _make_nodes(deps, narrate=("inventory",))
     graph = StateGraph(PipelineState)
     graph.add_node("inventory", nodes["inventory"])
     graph.add_node("critic", nodes["critic"])

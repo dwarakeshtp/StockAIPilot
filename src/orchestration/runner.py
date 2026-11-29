@@ -19,6 +19,7 @@ from src.orchestration.graph import (
     build_pipeline_graph,
     build_what_if_graph,
 )
+from src.orchestration.parallel import ItemCallback, PipelinePool
 from src.orchestration.tracing import save_trace
 from src.utils.ids import new_run_id, utc_now
 
@@ -44,6 +45,7 @@ class PipelineRunner:
         self.forecast_graph = build_forecast_graph(self.deps)
         if run_store is not None:
             self.__dict__["run_store"] = run_store
+        self._pool: PipelinePool | None = None
         settings.ensure_output_dirs()
 
     @cached_property
@@ -92,17 +94,72 @@ class PipelineRunner:
         result.trace_path = str(save_trace(result, self.settings.outputs.traces_dir))
         return result
 
+    def pool_for(self, n_items: int) -> PipelinePool | None:
+        """Worker pool for a batch of ``n_items`` (``None`` = run in-process).
+
+        Workers re-open the configured database, so only SQLite-backed runners use them.
+        """
+        from src.db.repository import SQLiteRepository
+
+        workers = self.settings.performance.workers_for(n_items)
+        if workers <= 1 or not isinstance(self.repository, SQLiteRepository):
+            return None
+        if self._pool is None or self._pool.workers < workers:
+            if self._pool is not None:
+                self._pool.shutdown()
+            self._pool = PipelinePool(self.settings, self.deps.llm, workers)
+        return self._pool
+
+    def run_each(self, item_ids: Sequence[str], on_item: ItemCallback,
+                 run_one: Callable[[str], PipelineResult] | None = None) -> None:
+        """Run every item, calling ``on_item(item, result, error)`` as each one finishes.
+
+        Large batches go to worker processes; items the pool could not run (and
+        small batches) run in this process through ``run_one`` (default :meth:`run_item`).
+        """
+        items = list(dict.fromkeys(item_ids))
+        run_one = run_one or self.run_item
+        pool = self.pool_for(len(items))
+        if pool is not None:
+            items = pool.run(items, on_item)
+        for item in items:
+            try:
+                result = run_one(item)
+            except Exception as exc:  # noqa: BLE001 - one bad item must not stop the batch
+                on_item(item, None, exc)
+            else:
+                on_item(item, result, None)
+
     def run_items(
         self, item_ids: Sequence[str] | None = None, progress: ProgressCallback | None = None
     ) -> list[PipelineResult]:
-        """Run the pipeline for several items (all items by default)."""
-        items = list(item_ids or self.repository.item_ids)
-        results = []
-        for idx, item in enumerate(items, start=1):
+        """Run the pipeline for several items (all items by default), in input order.
+
+        Raises:
+            RuntimeError: the first item failure (after every item has run).
+        """
+        items = list(dict.fromkeys(item_ids or self.repository.item_ids))
+        done: dict[str, PipelineResult] = {}
+        errors: list[Exception] = []
+
+        def collect(item: str, result: PipelineResult | None, error: Exception | None) -> None:
+            if error is not None:
+                errors.append(error)
+            else:
+                done[item] = result
             if progress:
-                progress(idx, len(items), item)
-            results.append(self.run_item(item))
-        return results
+                progress(len(done) + len(errors), len(items), item)
+
+        self.run_each(items, collect)
+        if errors:
+            raise errors[0]
+        return [done[i] for i in items]
+
+    def close(self) -> None:
+        """Stop worker processes, if any were started."""
+        if self._pool is not None:
+            self._pool.shutdown()
+            self._pool = None
 
     def what_if(self, base: PipelineResult, overrides: dict[str, float]) -> PipelineResult:
         """Re-plan inventory and re-run the Critic under new assumptions.

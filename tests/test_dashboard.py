@@ -98,7 +98,8 @@ def test_dashboard_pages_render_without_exceptions(api_backed_dashboard) -> None
     at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=180).run()
     assert not at.exception, [e.value for e in at.exception]
     for page in ("views/forecast.py", "views/risk.py", "views/inventory.py",
-                 "views/critic.py", "views/trace.py", "views/metrics.py"):
+                 "views/critic.py", "views/trace.py", "views/metrics.py",
+                 "views/orchestrate.py", "views/settings.py"):
         at.switch_page(page).run()
         assert not at.exception, f"{page}: {[e.value for e in at.exception]}"
 
@@ -113,7 +114,7 @@ def test_dashboard_run_item_submits_a_job(api_backed_dashboard, services) -> Non
     next(b for b in at.sidebar.button if b.label == "Run item").click().run()
     assert not at.exception, [e.value for e in at.exception]
     assert item in services.pipeline.latest()
-    assert "Recommendations" in [s.value for s in at.subheader]
+    assert any("Recommended Actions" in m.value for m in at.markdown)
 
 
 def test_dashboard_shows_banner_when_api_is_down() -> None:

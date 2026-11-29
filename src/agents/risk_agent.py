@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
 from src.agents.anomaly import detect_anomalies, detect_level_shift
@@ -21,6 +23,23 @@ class RiskAgent(BaseAgent):
 
     name = "risk_agent"
     role = "Risk & Uncertainty Agent - forecast confidence and anomaly analyst"
+    narrative_task = ("Explain how confident we are in the forecast and why the risk level "
+                      "was assigned.")
+
+    @staticmethod
+    def narrative_facts(output: RiskOutput) -> dict[str, Any]:
+        """Facts behind the risk narrative."""
+        return {
+            "item_id": output.item_id,
+            "confidence_score": output.confidence_score,
+            "risk_level": output.risk_level.value,
+            "components": output.confidence_components,
+            "recent_anomalies": output.recent_anomaly_count,
+            "recent_to_baseline_ratio": output.recent_to_baseline_ratio,
+            "spike_detected": output.spike_detected,
+            "drop_detected": output.drop_detected,
+            "uncertainty_multiplier": output.uncertainty_multiplier,
+        }
 
     def run(
         self,
@@ -99,20 +118,7 @@ class RiskAgent(BaseAgent):
             uncertainty_multiplier=multiplier,
             reasoning=reasoning,
         )
-        output.narrative = self.narrate(
-            "Explain how confident we are in the forecast and why the risk level was assigned.",
-            {
-                "item_id": item_id,
-                "confidence_score": score,
-                "risk_level": level.value,
-                "components": components,
-                "recent_anomalies": len(recent),
-                "recent_to_baseline_ratio": shift.ratio,
-                "spike_detected": shift.spike,
-                "drop_detected": shift.drop,
-                "uncertainty_multiplier": multiplier,
-            },
-        )
+        output.narrative = self.narrate_output(output)
         self.logger.info("risk_assessed", item_id=item_id, score=score, level=level.value,
                          anomalies=len(anomalies))
         return output

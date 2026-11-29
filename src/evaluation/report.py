@@ -46,7 +46,8 @@ def render_report(summary: dict) -> str:
     if shock:
         lines += [
             "## 2. Demand-shock forecast robustness", "",
-            shock.get("method", "Controlled recent-history perturbation scored against real holdout."),
+            shock.get("method",
+                      "Controlled recent-history perturbation scored against real holdout."),
             "",
         ]
         if shock.get("scenarios"):
@@ -104,7 +105,8 @@ def render_report(summary: dict) -> str:
     lines += [
         "## Limitations", "",
         "* Shock evaluation perturbs the final seven observed history days; it tests forecast "
-        "response to a recent regime change, not the ability to predict an unknowable future shock.",
+        "response to a recent regime change, not the ability to predict an unknowable future "
+        "shock.",
         "* The shock suite uses up to three demo items and one real seven-day holdout window; "
         "results are indicative, not statistically conclusive.",
         "* M5 records sales, not latent demand. Inventory positions, lead times, MOQs and costs "
