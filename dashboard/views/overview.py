@@ -416,14 +416,32 @@ run_values = list(run_map.values())
 products_monitored = len(recommendations)
 alerts = sum(str(row.get("risk_level", "")).upper() == "HIGH" for row in recommendations)
 order_value = sum(float(row.get("order_value") or 0) for row in recommendations)
-wapes = [float(row["wape"]) for row in recommendations if row.get("wape") is not None]
-accuracy = 1 - (sum(wapes) / len(wapes)) if wapes else None
+
+# Calculate portfolio accuracy from actual holdout observations.
+accuracy = None
+portfolio_wape = None
+
+try:
+    holdout = api().holdout()
+    selected_metrics = (
+        holdout.get("by_model", {}).get("agent_selected", {})
+    )
+
+    portfolio_wape = selected_metrics.get("wape")
+
+    if portfolio_wape is not None:
+        accuracy = max(0.0, 1.0 - float(portfolio_wape))
+
+except (ApiError, TypeError, ValueError, KeyError):
+    accuracy = None
+    portfolio_wape = None
+
 
 kpi_columns = st.columns(4, gap="small")
 kpi_items = [
     ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "⬡", BLUE, "#EAF1FF"),
     ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "△", RED, "#FFECEF"),
-    ("Forecast Accuracy", _percent(accuracy), "1 − mean selected-model WAPE", "◎", PURPLE, "#F4EDFF"),
+    ("Forecast Accuracy", _percent(accuracy),"1 − portfolio WAPE · holdout", "◎", PURPLE, "#F4EDFF"),
     ("Inventory Value", _money(order_value), "Proposed order value · simulated", "▤", "#A45E08", "#FFF3E4"),
 ]
 for col, item in zip(kpi_columns, kpi_items):

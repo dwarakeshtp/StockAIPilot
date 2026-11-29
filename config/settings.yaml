@@ -9,7 +9,7 @@ data:
   store_id: CA_1
   state_id: CA
   category: FOODS
-  n_items: 12
+  n_items: 20
   history_days: 730
   # Leave empty to auto-select a volume mix of items from the category.
   item_ids: []
@@ -89,7 +89,7 @@ database:
   url: sqlite:///data/db/stockpilot.db
   # Load the M5 CSVs into the database when the API starts and the DB is empty.
   init_on_startup: true
-  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 12-item seed.
+  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 20-item seed.
   init_source: auto
 
 # Speed-ups that never change results. Override max_workers with STOCKPILOT_MAX_WORKERS.
