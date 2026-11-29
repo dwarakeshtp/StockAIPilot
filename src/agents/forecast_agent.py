@@ -22,6 +22,8 @@ from src.agents.base_agent import BaseAgent
 from src.agents.llm_client import LLMClient
 from src.agents.schemas import (
     BacktestPoint,
+    ForecastDriver,
+    ForecastExplanation,
     ForecastOutput,
     ForecastPoint,
     RevisionHint,
@@ -46,6 +48,8 @@ NAIVE_NAME = "seasonal_naive"
 class _ModelRun:
     backtests: dict[str, BacktestResult] = field(default_factory=dict)
     forecasts: dict[str, pd.DataFrame] = field(default_factory=dict)
+    prophet_components: pd.DataFrame | None = None
+    ensemble_members: list[str] = field(default_factory=list)
     arima_order: tuple[int, int, int] | None = None
     invalid: set[str] = field(default_factory=set)
 
@@ -107,11 +111,18 @@ class ForecastAgent(BaseAgent):
             run.backtests[name] = rolling_origin_backtest(
                 factory, features, cfg.horizon, cfg.backtest_folds, regressors, model_name=name
             )
-            run.forecasts[name] = factory().fit(features).predict(future[["date", *regressors]])
+            model = factory().fit(features)
+            if isinstance(model, ProphetForecaster):
+                run.forecasts[name], run.prophet_components = model.predict_with_components(
+                    future[["date", *regressors]]
+                )
+            else:
+                run.forecasts[name] = model.predict(future[["date", *regressors]])
             if not is_plausible(run.forecasts[name], features["units"]):
                 run.invalid.add(name)
                 self.logger.warning("implausible_forecast_excluded", item_id=item_id, model=name)
         members = [m for m in PRIMARY_MODELS if m not in run.invalid] or [NAIVE_NAME]
+        run.ensemble_members = members
         run.backtests[ENSEMBLE_NAME] = ensemble_backtest(
             [run.backtests[m] for m in members], name=ENSEMBLE_NAME
         )
@@ -152,6 +163,70 @@ class ForecastAgent(BaseAgent):
                           upper=round(r.upper, 3))
             for r in frame.itertuples()
         ]
+
+    def _explain(self, model: str, run: _ModelRun) -> ForecastExplanation:
+        if model == "prophet":
+            components = run.prophet_components
+            known = {
+                "trend": "Trend",
+                "weekly": "Weekly seasonality",
+                "yearly": "Yearly seasonality",
+                "holidays": "Holiday effects",
+                "snap": "SNAP",
+                "price_ratio": "Price ratio",
+            }
+            drivers = []
+            if components is not None:
+                for column, label in known.items():
+                    if column not in components:
+                        continue
+                    values = pd.to_numeric(components[column], errors="coerce").to_numpy(
+                        dtype=float
+                    )
+                    values = values[np.isfinite(values)]
+                    if values.size:
+                        drivers.append(
+                            ForecastDriver(
+                                component=label,
+                                mean_contribution=round(float(values.mean()), 3),
+                                mean_absolute_contribution=round(float(np.abs(values).mean()), 3),
+                            )
+                        )
+            drivers.sort(key=lambda driver: driver.mean_absolute_contribution, reverse=True)
+            if not drivers:
+                return ForecastExplanation(
+                    summary="Prophet component values were unavailable for this forecast; "
+                    "no feature importance is reported.",
+                )
+            return ForecastExplanation(
+                method="prophet_components",
+                summary="Prophet additive component contributions over the forecast horizon. "
+                "These local model contributions are not causal effects or global "
+                "feature importance.",
+                drivers=drivers,
+            )
+        if model == "arima":
+            return ForecastExplanation(
+                method="arima_structure",
+                summary=f"ARIMA{run.arima_order} is a univariate model that uses past demand "
+                "and weekly seasonality. It has no engineered predictors, so "
+                "feature-level importance is not applicable.",
+            )
+        if model == ENSEMBLE_NAME:
+            members = ", ".join(run.ensemble_members) or "available models"
+            return ForecastExplanation(
+                method="ensemble",
+                summary=f"The ensemble averages the {members} forecasts. Member-specific "
+                "components do not explain the combined forecast, so feature-level "
+                "importance is not reported.",
+            )
+        if model == NAIVE_NAME:
+            return ForecastExplanation(
+                method="seasonal_naive",
+                summary="Seasonal-naive repeats recent demand from the previous seasonal "
+                "period; it does not use engineered features.",
+            )
+        return ForecastExplanation()
 
     def run(
         self,
@@ -206,6 +281,7 @@ class ForecastAgent(BaseAgent):
         output = ForecastOutput(
             item_id=item_id,
             model_used=model_used,
+            explanation=self._explain(model_used, run),
             horizon=self.settings.forecast.horizon,
             forecast=self._points(run.forecasts[model_used]),
             model_forecasts={

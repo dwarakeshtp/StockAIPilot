@@ -85,6 +85,7 @@ and high stockout probability. The Risk Agent alone only catches demand spikes a
 |---|---|---|
 | Every number is traceable | Numbers come from deterministic code. The LLM text is checked against facts (grounding), with a template fallback | `grounding.py`, `grounding_passed` on every result |
 | Why this model? | Backtest metrics per model, skill vs naive, agreement | Forecast page, metrics table |
+| Which forecast components matter? | Prophet component contributions are ranked by mean absolute impact over the forecast horizon; ARIMA and ensemble selections state why feature-level attribution is unavailable | Forecast page, typed forecast explanation |
 | Why this quantity? | SS, ROP, inventory position and formula inputs shown; projection chart | Inventory page |
 | Why should I trust or doubt it? | Confidence components, anomalies, data-quality score, Critic issues with severity | Risk and Critic pages |
 | What happened inside? | Per-node trace with inputs, outputs, reasoning, LLM provider and timing | Agent Trace page, `outputs/traces/*.json` |

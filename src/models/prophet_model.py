@@ -8,7 +8,7 @@ from typing import Self
 
 import pandas as pd
 
-from src.models.base import BaseForecaster
+from src.models.base import BaseForecaster, NotFittedError
 
 std_logging.getLogger("cmdstanpy").disabled = True
 std_logging.getLogger("prophet").setLevel(std_logging.ERROR)
@@ -67,13 +67,39 @@ class ProphetForecaster(BaseForecaster):
         self._fitted = True
         return self
 
-    def _predict(self, future: pd.DataFrame) -> pd.DataFrame:
+    def _predict_full(self, future: pd.DataFrame) -> pd.DataFrame:
         frame = future.rename(columns={"date": "ds"}).copy()
         for reg in self._active_regressors:
             if reg not in frame.columns:
                 raise ValueError(f"Future frame is missing regressor '{reg}'")
-        pred = self._model.predict(frame[["ds", *self._active_regressors]])
+        return self._model.predict(frame[["ds", *self._active_regressors]])
+
+    def predict_with_components(self, future: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Return the standard forecast and Prophet's per-date model components."""
+        if not self._fitted:
+            raise NotFittedError(f"{self.name} must be fitted before predict")
+        pred = self._predict_full(future)
+        forecast = pd.DataFrame(
+            {
+                "date": pred["ds"],
+                "yhat": pred["yhat"],
+                "lower": pred["yhat_lower"],
+                "upper": pred["yhat_upper"],
+            }
+        )
+        components = pred.drop(
+            columns=["ds", "yhat", "yhat_lower", "yhat_upper"], errors="ignore"
+        ).copy()
+        components.insert(0, "date", pred["ds"])
+        return self.finalize(forecast), components.reset_index(drop=True)
+
+    def _predict(self, future: pd.DataFrame) -> pd.DataFrame:
+        pred = self._predict_full(future)
         return pd.DataFrame(
-            {"date": pred["ds"], "yhat": pred["yhat"], "lower": pred["yhat_lower"],
-             "upper": pred["yhat_upper"]}
+            {
+                "date": pred["ds"],
+                "yhat": pred["yhat"],
+                "lower": pred["yhat_lower"],
+                "upper": pred["yhat_upper"],
+            }
         )

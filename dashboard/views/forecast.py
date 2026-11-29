@@ -59,3 +59,21 @@ with st.expander("Agent reasoning", expanded=True):
         st.markdown(f"- {step}")
     if fc.narrative:
         st.info(fc.narrative, icon=":material/smart_toy:")
+
+with st.expander("Forecast drivers and model explanation", expanded=True):
+    explanation = fc.explanation
+    st.write(explanation.summary)
+    if explanation.drivers:
+        drivers = pd.DataFrame([driver.model_dump() for driver in explanation.drivers])
+        drivers = drivers.rename(
+            columns={
+                "component": "Prophet component",
+                "mean_contribution": "Mean contribution (units/day)",
+                "mean_absolute_contribution": "Mean absolute contribution (units/day)",
+            }
+        )
+        st.dataframe(drivers, hide_index=True)
+        st.caption(
+            "Ranked by mean absolute component contribution over the forecast horizon. "
+            "This is a local model explanation, not a causal effect or global importance."
+        )
