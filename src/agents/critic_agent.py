@@ -81,20 +81,25 @@ class CriticAgent(BaseAgent):
 
     @staticmethod
     def _rationale(inv: InventoryOutput) -> str:
-        position = (f"Inventory position {inv.inventory_position:.0f} vs reorder point "
-                    f"{inv.reorder_point:.0f}")
+        position = (
+            f"Inventory position {inv.inventory_position:.0f} vs reorder point "
+            f"{inv.reorder_point:.0f}"
+        )
         if inv.action == InventoryAction.HOLD:
             text = f"{position}: stock covers about {inv.days_of_cover:.0f} days of demand."
         else:
-            text = (f"{position}: replenishment needed to reach the order-up-to level "
-                    f"(lead time {inv.params.lead_time_days:g} days).")
+            text = (
+                f"{position}: replenishment needed to reach the order-up-to level "
+                f"(lead time {inv.params.lead_time_days:g} days)."
+            )
         if inv.projected_stockout_date:
             text += f" Without action, stock runs out on {inv.projected_stockout_date}."
         return text
 
-    def _facts(self, forecast: ForecastOutput, risk: RiskOutput, inv: InventoryOutput,
-               verdict: Verdict, issues: list[ValidationIssue],
-               product_name: str | None = None) -> dict[str, Any]:
+    def _facts(
+        self, forecast: ForecastOutput, risk: RiskOutput, inv: InventoryOutput,
+        verdict: Verdict, issues: list[ValidationIssue], product_name: str | None = None
+    ) -> dict[str, Any]:
         return {
             "item_id": inv.item_id,
             "product_name": product_name or inv.item_id,
@@ -122,10 +127,10 @@ class CriticAgent(BaseAgent):
             "inventory_inputs_simulated": inv.params.is_simulated,
         }
 
-    def _template_explanation(self, forecast: ForecastOutput, risk: RiskOutput,
-                              inv: InventoryOutput, verdict: Verdict,
-                              issues: list[ValidationIssue],
-                              product_name: str | None = None) -> str:
+    def _template_explanation(
+        self, forecast: ForecastOutput, risk: RiskOutput, inv: InventoryOutput,
+        verdict: Verdict, issues: list[ValidationIssue], product_name: str | None = None
+    ) -> str:
         wape = forecast.selected_metrics.wape
         accuracy = f"backtest WAPE {wape:.0%}" if wape is not None else "limited backtest data"
         parts = [
@@ -140,10 +145,14 @@ class CriticAgent(BaseAgent):
         ]
         warnings = [i.message for i in issues if i.severity in ("WARNING", "CRITICAL")]
         if warnings:
-            parts.append(f"Review notes: {warnings[0]}"
-                         + (f" (+{len(warnings) - 1} more)." if len(warnings) > 1 else ""))
-        parts.append(f"Verdict: {verdict.value.replace('_', ' ').lower()}; the final decision "
-                     "requires human approval.")
+            parts.append(
+                f"Review notes: {warnings[0]}"
+                + (f" (+{len(warnings) - 1} more)." if len(warnings) > 1 else "")
+            )
+        parts.append(
+            f"Verdict: {verdict.value.replace('_', ' ').lower()}; the final decision "
+            "requires human approval."
+        )
         return " ".join(parts)
 
     def _pending_narratives(self, outputs: dict[str, Any], narrate: Collection[str]) -> list[str]:
@@ -197,15 +206,23 @@ class CriticAgent(BaseAgent):
         Returns:
             A validated :class:`CriticOutput`.
         """
-        ctx = CriticContext(forecast=forecast, risk=risk, inventory=inventory,
-                            data_quality=data_quality, settings=self.settings.critic,
-                            history_max=history_max)
+        ctx = CriticContext(
+            forecast=forecast, risk=risk, inventory=inventory,
+            data_quality=data_quality, settings=self.settings.critic,
+            history_max=history_max,
+        )
         issues = self.validate(ctx)
         verdict, revision = self.decide(issues, revision_count, forecast.model_used)
 
         explanation, source, grounded, ungrounded = None, "template", True, []
+        fallback_reason = None
         self.last_llm_provider = None
-        if verdict != Verdict.NEEDS_REVISION and self.llm.available:
+
+        if verdict == Verdict.NEEDS_REVISION:
+            fallback_reason = "Template used while the Forecast Agent revision is requested."
+        elif not self.llm.available:
+            fallback_reason = "No configured LLM provider is available."
+        else:
             outputs = {"forecast": forecast, "risk": risk, "inventory": inventory}
             pending = self._pending_narratives(outputs, narrate)
             facts = self._writeup_facts(
@@ -223,12 +240,20 @@ class CriticAgent(BaseAgent):
                 source = f"llm:{result.provider}"
             elif EXPLANATION in result.rejected:
                 grounded, ungrounded = False, result.rejected[EXPLANATION]
+                fallback_reason = (
+                    "LLM response rejected because numeric grounding failed: "
+                    f"{ungrounded[:5]}"
+                )
+            else:
+                fallback_reason = "LLM provider returned no usable response; template used."
             if result.rejected:
                 self.logger.warning("writeup_sections_ungrounded",
                                     numbers={k: v[:10] for k, v in result.rejected.items()})
+
         if explanation is None:
-            explanation = self._template_explanation(forecast, risk, inventory, verdict, issues,
-                                                     product_name)
+            explanation = self._template_explanation(
+                forecast, risk, inventory, verdict, issues, product_name
+            )
 
         key_risks = [i.message for i in issues if i.severity in ("CRITICAL", "WARNING")]
         ratio = risk.recent_to_baseline_ratio
@@ -254,9 +279,11 @@ class CriticAgent(BaseAgent):
             *[f"[{i.severity}] {i.rule}: {i.message}" for i in issues],
             f"Verdict: {verdict.value}"
             + (f" -> asking Forecast Agent to {revision.hint.value}." if revision else "."),
-            f"Explanation source: {source}"
-            + ("" if grounded else f" (LLM text rejected: ungrounded numbers {ungrounded[:5]})"),
+            f"Explanation source: {source}",
         ]
+        if fallback_reason:
+            reasoning.append(f"Fallback detail: {fallback_reason}")
+
         output = CriticOutput(
             item_id=item_id,
             verdict=verdict,
@@ -269,6 +296,8 @@ class CriticAgent(BaseAgent):
             recommendation=recommendation,
             reasoning=reasoning,
         )
-        self.logger.info("critic_completed", item_id=item_id, verdict=verdict.value,
-                         issues=len(issues), source=source)
+        self.logger.info(
+            "critic_completed", item_id=item_id, verdict=verdict.value,
+            issues=len(issues), source=source, fallback_reason=fallback_reason,
+        )
         return output

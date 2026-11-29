@@ -1,80 +1,185 @@
-"""Inventory Planning Agent page with a What-if panel."""
+"""Inventory Planning Agent page with a polished planning workspace and What-if panel."""
 
 from __future__ import annotations
 
+import html
 import pandas as pd
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
 from dashboard.components.charts import inventory_projection_figure
 from dashboard.components.formatting import action_badge, verdict_badge
-from dashboard.components.state import api, get_settings, require_result, what_if_results
+from dashboard.components.state import (
+    api, get_product, get_settings, selected_result, what_if_results,
+)
 
-st.title("3. Inventory Planning Agent")
-st.caption("Rule-based policy: safety stock, reorder point, order-up-to reorder quantity "
-           "(rounded to pack size / MOQ) and stockout probability over the lead time.")
+st.markdown(
+    """
+    <style>
+    .ip-hero{display:flex;align-items:center;gap:15px;padding:17px 20px;margin:0 0 18px;
+      background:linear-gradient(110deg,#fff 0%,#f4f8ff 100%);border:1px solid #e2e9f4;
+      border-left:4px solid #286ff0;border-radius:15px;box-shadow:0 4px 15px #12284b0a}
+    .ip-icon{width:52px;height:52px;min-width:52px;display:flex;align-items:center;
+      justify-content:center;background:#eaf1ff;border-radius:13px;font-size:25px}
+    .ip-eyebrow{font-size:10px;font-weight:850;letter-spacing:1.4px;color:#286ff0}
+    .ip-name{font-size:19px;font-weight:850;color:#101b30;letter-spacing:-.4px;margin-top:2px}
+    .ip-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+    .ip-meta span{padding:4px 9px;background:#edf3fc;color:#425875;border-radius:6px;
+      font-size:11px;font-weight:700}
+    .ip-profile{font-size:12px;color:#718096;margin-top:8px;line-height:1.5}
+    .ip-title{font-size:1.02rem;font-weight:850;color:#142238;letter-spacing:-.02em}
+    .ip-sub{font-size:.72rem;color:#8290a4;font-weight:600}
+    .ip-kpi{height:100%;min-height:112px;background:#fff;border:1px solid #e4eaf3;
+      border-radius:14px;padding:13px 14px;box-shadow:0 3px 12px #12284b08}
+    .ip-kpi-label{font-size:10px;font-weight:850;letter-spacing:.55px;color:#718096}
+    .ip-kpi-value{font-size:1.48rem;font-weight:900;letter-spacing:-.04em;color:#142238;margin-top:8px}
+    .ip-kpi-help{font-size:10px;color:#8a97a9;margin-top:5px;line-height:1.4}
+    .ip-callout{padding:12px 14px;border:1px solid #dce8fb;background:#f3f7ff;
+      border-radius:12px;color:#536984;font-size:12px;line-height:1.6}
+    .ip-section{margin:8px 0 10px}
+    div[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #e5eaf2;
+      border-radius:15px;padding:8px;box-shadow:0 3px 12px #12284b08}
+    div[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden}
+    div[data-testid="stForm"]{background:#fff;border:1px solid #e4eaf3;border-radius:15px;padding:15px}
+    @media(max-width:750px){.ip-hero{align-items:flex-start}.ip-name{font-size:17px}}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
-result = require_result()
+result = selected_result()
 if result is None:
+    st.info("No agent results for this item yet. Use **Run item** or **Run all** in the sidebar.")
     st.stop()
+
 inv = result.inventory
+p = inv.params
+product = get_product(result.item_id)
+safe_name = html.escape(product.name)
+safe_id = html.escape(product.item_id)
+safe_department = html.escape(product.department)
+safe_unit = html.escape(product.unit)
+safe_profile = html.escape(product.profile_note or "Product profile information unavailable")
 
-head = st.columns([1, 5])
-with head[0]:
+st.markdown(
+    f"""
+    <div class="ip-hero">
+      <div class="ip-icon">📦</div>
+      <div>
+        <div class="ip-eyebrow">CURRENT PRODUCT · INVENTORY WORKSPACE</div>
+        <div class="ip-name">{safe_name}</div>
+        <div class="ip-meta"><span>{safe_department}</span><span>Sold per {safe_unit}</span>
+          <span>{safe_id}</span></div>
+        <div class="ip-profile">{safe_profile}</div>
+      </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    f'<div class="ip-title">Inventory planning</div>'
+    f'<div class="ip-sub">Replenishment recommendation, projected stock and planning assumptions</div>',
+    unsafe_allow_html=True,
+)
+st.markdown("")
+headline = html.escape(result.critic.recommendation.headline)
+action_col, recommendation_col, verdict_col = st.columns([1.15, 5, 1.7], vertical_alignment="center")
+with action_col:
     action_badge(inv.action)
-with head[1]:
-    st.markdown(f"**{result.critic.recommendation.headline}**")
+with recommendation_col:
+    st.markdown(f"**{headline}**")
+with verdict_col:
+    verdict_badge(result.critic.verdict)
 
-c = st.columns(6)
-c[0].metric("Safety stock", f"{inv.safety_stock:,.0f}")
-c[1].metric("Reorder point", f"{inv.reorder_point:,.0f}")
-c[2].metric("Inventory position", f"{inv.inventory_position:,.0f}")
-c[3].metric("Reorder qty", f"{inv.reorder_qty:,}")
-c[4].metric("Stockout prob.", f"{inv.stockout_probability:.0%}")
-c[5].metric("Days of cover", f"{inv.days_of_cover:.1f}")
+# Six concise planning KPIs, preserving the values calculated by the Inventory Agent.
+kpis = [
+    ("SAFETY STOCK", f"{inv.safety_stock:,.0f}", "Buffer for demand uncertainty"),
+    ("REORDER POINT", f"{inv.reorder_point:,.0f}", "Trigger level for replenishment"),
+    ("INVENTORY POSITION", f"{inv.inventory_position:,.0f}", "On-hand plus open supply"),
+    ("SUGGESTED ORDER", f"{inv.reorder_qty:,}", "Quantity after MOQ / pack rules"),
+    ("STOCKOUT PROBABILITY", f"{inv.stockout_probability:.0%}", "During supplier lead time"),
+    ("DAYS OF COVER", f"{inv.days_of_cover:.1f}", "At forecast daily demand"),
+]
+cols = st.columns(6, gap="medium")
+for col, (label, value, helper) in zip(cols, kpis, strict=True):
+    with col:
+        st.markdown(
+            f'<div class="ip-kpi"><div class="ip-kpi-label">{label}</div>'
+            f'<div class="ip-kpi-value">{value}</div><div class="ip-kpi-help">{helper}</div></div>',
+            unsafe_allow_html=True,
+        )
 
-left, right = st.columns([3, 2])
+st.markdown("")
+left, right = st.columns([3, 2], gap="large")
 with left:
-    st.plotly_chart(inventory_projection_figure(result))
+    st.markdown('<div class="ip-section"><span class="ip-title">Projected inventory position</span>'
+                '<div class="ip-sub">Expected stock movement against replenishment thresholds</div></div>',
+                unsafe_allow_html=True)
+    st.plotly_chart(
+        inventory_projection_figure(result),
+        use_container_width=True,
+        config={"displayModeBar": False, "responsive": True},
+    )
 with right:
-    st.markdown("**Inputs** :orange-badge[SIMULATED]")
-    p = inv.params
-    st.dataframe(pd.DataFrame({
-        "parameter": ["On hand", "On order", "Open order ETA (day)", "Lead time (days)",
-                      "Lead time std", "MOQ", "Pack size", "Unit cost", "Service level",
-                      "Review period (days)"],
-        "value": [p.on_hand, p.on_order, p.on_order_eta_days, p.lead_time_days, p.lead_time_std,
-                  p.moq, p.pack_size, p.unit_cost, inv.service_level, inv.review_period_days],
-    }).astype({"value": str}), hide_index=True)
-    st.caption(f"Mean daily demand {inv.mean_daily_demand:.1f}; demand std {inv.demand_std:.2f} "
-               f"x risk multiplier = {inv.adjusted_demand_std:.2f}; EOQ (reference) "
-               f"{inv.eoq:.0f}.")
+    st.markdown('<div class="ip-section"><span class="ip-title">Planning assumptions</span>'
+                '<div class="ip-sub">SIMULATED INPUTS · Inventory parameters used for this plan</div></div>',
+                unsafe_allow_html=True)
+    assumptions = pd.DataFrame({
+        "Parameter": [
+            "On-hand stock", "On-order quantity", "Open-order ETA",
+            "Supplier lead time", "Lead-time variability", "Minimum order quantity",
+            "Pack size", "Unit cost", "Target service level", "Review period",
+        ],
+        "Value": [
+            f"{p.on_hand:,.0f} {safe_unit}", f"{p.on_order:,.0f} {safe_unit}",
+            f"{p.on_order_eta_days} days", f"{p.lead_time_days:g} days",
+            f"{p.lead_time_std:.2f} days", f"{p.moq} {safe_unit}",
+            f"{p.pack_size} {safe_unit}", f"${p.unit_cost:.2f}",
+            f"{inv.service_level:.0%}", f"{inv.review_period_days} days",
+        ],
+    })
+    st.dataframe(assumptions, hide_index=True, use_container_width=True)
+    st.markdown(
+        f'<div class="ip-callout">Average daily demand: <b>{inv.mean_daily_demand:.1f}</b> {safe_unit}'
+        f' · Adjusted demand variability: <b>{inv.adjusted_demand_std:.2f}</b>'
+        f' · EOQ reference: <b>{inv.eoq:,.0f}</b> units</div>',
+        unsafe_allow_html=True,
+    )
 
-with st.expander("Agent reasoning", expanded=False):
-    for step in inv.reasoning:
-        st.markdown(f"- {step}")
+with st.expander("How the Inventory Agent reached this plan", expanded=False):
+    st.markdown(f"**Demand basis:** {inv.mean_daily_demand:.1f} units per day")
+    st.markdown(f"**Lead-time demand:** {inv.lead_time_demand:,.1f} units")
+    st.markdown(f"**Inventory position:** {inv.inventory_position:,.1f} units")
+    if inv.reasoning:
+        for step in inv.reasoning:
+            st.markdown(f"- {step}")
     if inv.narrative:
-        st.info(inv.narrative, icon=":material/smart_toy:")
+        st.info(inv.narrative, icon=":material/auto_awesome:")
 
-st.divider()
-st.subheader("What-if analysis")
-st.caption("Re-runs the Inventory Planning and Critic agents (LangGraph what-if graph) with "
-           "new assumptions; the forecast and risk assessment are reused.")
+st.markdown("")
+st.markdown('<div class="ip-title">What-if scenario planner</div>'
+            '<div class="ip-sub">Explore how demand, supplier lead time and available stock change the replenishment plan.</div>',
+            unsafe_allow_html=True)
 settings = get_settings()
 with st.form("what_if"):
     f = st.columns(4)
     lead_time = f[0].slider("Lead time (days)", 1, 21, int(round(p.lead_time_days)))
-    service = f[1].slider("Service level", 0.80, 0.99, float(settings.inventory.service_level),
-                          step=0.01)
+    service = f[1].slider("Service level", 0.80, 0.99,
+                          float(settings.inventory.service_level), step=0.01)
     demand_mult = f[2].slider("Demand multiplier", 0.5, 3.0, 1.0, step=0.1,
-                              help="e.g. 1.5 = a promotion lifting demand by 50%")
-    on_hand = f[3].number_input("On hand", min_value=0, value=int(p.on_hand), step=10)
-    submitted = st.form_submit_button("Run what-if", type="primary")
+                              help="For example, 1.5 represents a 50% demand increase.")
+    on_hand = f[3].number_input("On-hand stock", min_value=0, value=int(p.on_hand), step=10)
+    submitted = st.form_submit_button("Run what-if scenario", type="primary", use_container_width=True)
 
 if submitted:
-    overrides = {"lead_time_days": float(lead_time), "service_level": float(service),
-                 "demand_multiplier": float(demand_mult), "on_hand": float(on_hand)}
-    with st.spinner("Re-planning ..."):
+    overrides = {
+        "lead_time_days": float(lead_time),
+        "service_level": float(service),
+        "demand_multiplier": float(demand_mult),
+        "on_hand": float(on_hand),
+    }
+    with st.spinner("Re-planning inventory scenario..."):
         try:
             what_if_results()[result.item_id] = api().what_if(result.run_id, overrides)
         except ApiError as exc:
@@ -83,21 +188,26 @@ if submitted:
 scenario = what_if_results().get(result.item_id)
 if scenario is not None:
     s_inv = scenario.inventory
+    st.markdown("#### Baseline vs. what-if")
     comparison = pd.DataFrame({
-        "metric": ["Action", "Reorder qty", "Safety stock", "Reorder point", "Stockout prob.",
-                   "Days of cover", "Critic verdict"],
-        "baseline": [inv.action.value, inv.reorder_qty, round(inv.safety_stock, 1),
-                     round(inv.reorder_point, 1), f"{inv.stockout_probability:.0%}",
-                     round(inv.days_of_cover, 1), result.critic.verdict.value],
-        "what-if": [s_inv.action.value, s_inv.reorder_qty, round(s_inv.safety_stock, 1),
-                    round(s_inv.reorder_point, 1), f"{s_inv.stockout_probability:.0%}",
-                    round(s_inv.days_of_cover, 1), scenario.critic.verdict.value],
-    }).astype(str)
-    w1, w2 = st.columns([2, 3])
+        "Metric": ["Recommended action", "Suggested order", "Safety stock", "Reorder point",
+                   "Stockout probability", "Days of cover", "Critic verdict"],
+        "Current plan": [inv.action.value, f"{inv.reorder_qty:,}", f"{inv.safety_stock:.1f}",
+                         f"{inv.reorder_point:.1f}", f"{inv.stockout_probability:.0%}",
+                         f"{inv.days_of_cover:.1f}", result.critic.verdict.value],
+        "What-if plan": [s_inv.action.value, f"{s_inv.reorder_qty:,}", f"{s_inv.safety_stock:.1f}",
+                         f"{s_inv.reorder_point:.1f}", f"{s_inv.stockout_probability:.0%}",
+                         f"{s_inv.days_of_cover:.1f}", scenario.critic.verdict.value],
+    })
+    w1, w2 = st.columns([2, 3], gap="large")
     with w1:
-        st.markdown(f"**Scenario:** `{scenario.overrides}`")
-        st.dataframe(comparison, hide_index=True)
+        st.dataframe(comparison, hide_index=True, use_container_width=True)
         verdict_badge(scenario.critic.verdict)
     with w2:
-        st.plotly_chart(inventory_projection_figure(scenario), key="what_if_chart")
+        st.plotly_chart(
+            inventory_projection_figure(scenario),
+            use_container_width=True,
+            config={"displayModeBar": False, "responsive": True},
+            key="what_if_chart",
+        )
     st.info(scenario.critic.explanation, icon=":material/gavel:")

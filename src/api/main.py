@@ -4,13 +4,14 @@ Run with::
 
     uvicorn src.api.main:app --reload     # docs at http://localhost:8000/docs
 """
-
 from __future__ import annotations
 
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
@@ -25,12 +26,7 @@ logger = get_logger(__name__)
 
 
 def create_app(settings: Settings | None = None, services: Services | None = None) -> FastAPI:
-    """Build the API.
-
-    Args:
-        settings: Settings to use (loaded from ``config/settings.yaml`` by default).
-        services: Pre-built services (tests); skips database initialisation.
-    """
+    """Build the API with request correlation and lifecycle-managed services."""
     settings = settings or (services.settings if services else load_settings())
 
     @asynccontextmanager
@@ -40,10 +36,15 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
             configure_logging(settings.outputs.logs_dir, level="INFO")
             settings.ensure_output_dirs()
             if settings.database.init_on_startup:
-                report = await run_in_threadpool(init_db, settings,
-                                                 settings.database.init_source)
-                logger.info("database_ready", source=report.source, items=report.items,
-                            skipped=report.skipped)
+                report = await run_in_threadpool(
+                    init_db, settings, settings.database.init_source
+                )
+                logger.info(
+                    "database_ready",
+                    source=report.source,
+                    items=report.items,
+                    skipped=report.skipped,
+                )
             app.state.services = Services.build(settings)
         else:
             app.state.services = services
@@ -57,14 +58,44 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
     app = FastAPI(
         title="StockPilot AI API",
         version="1.0.0",
-        description="Agentic demand forecasting and inventory reorder recommendations "
-                    "(M5 CA_1 FOODS). Four LangGraph agents - Forecast, Risk, Inventory, "
-                    "Critic - over a SQLite data layer.",
+        description=(
+            "Agentic demand forecasting and inventory reorder recommendations "
+            "(M5 CA_1 FOODS). Four LangGraph agents - Forecast, Risk, Inventory, "
+            "Critic - over a SQLite data layer."
+        ),
         lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.services = None
     register_error_handlers(app)
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):
+        """Attach a unique request ID to every response and structured log entry."""
+        request_id = str(uuid4())
+        request.state.request_id = request_id
+        started = time.perf_counter()
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "request_failed",
+                request_id=request_id,
+                method=request.method,
+                path=request.url.path,
+            )
+            raise
+        response.headers["X-Request-ID"] = request_id
+        logger.info(
+            "request_completed",
+            request_id=request_id,
+            method=request.method,
+            path=request.url.path,
+            status_code=response.status_code,
+            duration_ms=round((time.perf_counter() - started) * 1000, 2),
+        )
+        return response
+
     for module in (system, items, runs, jobs, decisions, evaluation):
         app.include_router(module.router)
 
