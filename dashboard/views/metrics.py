@@ -1,6 +1,8 @@
 """Insights: business-facing forecast, inventory and agent-quality analytics."""
 from __future__ import annotations
 
+import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -9,6 +11,24 @@ from dashboard.components.state import api, get_product, results
 
 st.markdown("""
 <style>
+.sp-cf{background:#fff;border:1px solid #e4eaf3;border-left:5px solid var(--accent);
+  border-radius:14px;padding:15px 18px}
+.sp-cf-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sp-cf-pill{display:inline-block;padding:4px 11px;border-radius:999px;font-size:11px;
+  font-weight:850;letter-spacing:.35px}
+.sp-cf-qty{margin-left:auto;font-size:12px;font-weight:700;color:#52647b}
+.sp-cf-head{font-size:16px;font-weight:850;color:#101b30;margin-top:10px}
+.sp-cf-why{font-size:12.5px;color:#5d6d83;margin-top:3px;line-height:1.5}
+.sp-cf-label{font-size:10px;font-weight:850;letter-spacing:.7px;color:#8a97a9;margin:14px 0 6px}
+.sp-cf-quote{background:#f5f8fe;border-left:3px solid #c9d8f5;border-radius:8px;
+  padding:10px 13px;font-size:12.5px;color:#344861;line-height:1.6}
+.sp-cf-finding{display:flex;gap:10px;padding:9px 12px;margin:6px 0;border:1px solid #e6ebf3;
+  border-left:4px solid var(--c);border-radius:10px;background:#fff}
+.sp-cf-ficon{color:var(--c);font-weight:900;font-size:13px;line-height:1.5}
+.sp-cf-fmeta{font-size:10.5px;color:#8a97a9}
+.sp-cf-fmeta code{font-size:10.5px;background:#f1f4f9;color:#425875;padding:1px 6px;border-radius:5px}
+.sp-cf-fmsg{font-size:12.5px;color:#26364d;line-height:1.5}
+.sp-cf-clean{font-size:12.5px;color:#0f7a4d;background:#e7f6ef;border-radius:10px;padding:9px 12px}
 [data-testid="stMainBlockContainer"]{max-width:100%!important;padding:1.25rem 1.4rem 1.7rem!important}
 @media (max-width:850px){[data-testid="stMainBlockContainer"]{padding:1rem .9rem 1.5rem!important}}
 
@@ -64,6 +84,57 @@ st.markdown("""
 @media(max-width:850px){.sp-insights-hero{align-items:flex-start;flex-direction:column}.sp-insights-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
+
+
+# Colours carry meaning only: verdict, action and finding severity.
+_VERDICT_TONES = {
+    "APPROVED": ("Approved", "#0f7a4d", "#e7f6ef"),
+    "APPROVED_WITH_WARNINGS": ("With warnings", "#a35f06", "#fff4e5"),
+    "NEEDS_HUMAN_REVIEW": ("Human review", "#c0313b", "#fdecee"),
+    "NEEDS_REVISION": ("Revision", "#6b46c1", "#f1edff"),
+}
+_ACTION_TONES = {"HOLD": ("#159b62", "#e7f6ef"), "REORDER": ("#286ff0", "#eaf1ff"),
+                 "EXPEDITE": ("#dc454f", "#fdecee")}
+_SEVERITY_TONES = {"CRITICAL": ("✖", "#c0313b"), "WARNING": ("▲", "#a35f06"),
+                   "INFO": ("ℹ", "#286ff0")}
+
+
+def _recommendation_card(result) -> None:
+    """Recommendation, Critic verdict, explanation and findings for one product."""
+    critic, rec = result.critic, result.critic.recommendation
+    v_label, v_color, v_soft = _VERDICT_TONES.get(critic.verdict.value,
+                                                  (critic.verdict.value, "#52647b", "#eef2f7"))
+    a_color, a_soft = _ACTION_TONES.get(rec.action.value, ("#52647b", "#eef2f7"))
+    pill = '<span class="sp-cf-pill" style="color:{};background:{}">{}</span>'
+    source = ("LLM, fact-checked" if critic.explanation_source.startswith("llm")
+              else "Template")
+    findings = "".join(
+        f'<div class="sp-cf-finding" style="--c:{color}">'
+        f'<span class="sp-cf-ficon">{icon}</span><div>'
+        f'<div class="sp-cf-fmeta">{html.escape(issue.severity)} · '
+        f'<code>{html.escape(issue.rule)}</code> · {html.escape(issue.agent.replace("_", " "))}'
+        f'</div><div class="sp-cf-fmsg">{html.escape(issue.message)}</div></div></div>'
+        for issue in critic.issues
+        for icon, color in [_SEVERITY_TONES.get(issue.severity, ("•", "#52647b"))]
+    ) or '<div class="sp-cf-clean">✓ No Critic findings for this product.</div>'
+    st.markdown(
+        f"""
+        <div class="sp-cf" style="--accent:{v_color}">
+          <div class="sp-cf-top">
+            {pill.format(a_color, a_soft, html.escape(rec.action.value))}
+            {pill.format(v_color, v_soft, html.escape(v_label.upper()))}
+            <span class="sp-cf-qty">{rec.quantity:,} units · ${rec.order_value:,.2f}</span>
+          </div>
+          <div class="sp-cf-head">{html.escape(rec.headline)}</div>
+          <div class="sp-cf-why">{html.escape(rec.rationale)}</div>
+          <div class="sp-cf-label">WHY · {source}</div>
+          <div class="sp-cf-quote">{html.escape(critic.explanation)}</div>
+          <div class="sp-cf-label">CRITIC FINDINGS · {len(critic.issues)}</div>
+          {findings}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def _section(title: str, help_text: str, icon: str = "◉",
@@ -491,15 +562,7 @@ if all_results:
                 na_rep="—",
             ), use_container_width=True)
     with st.expander("View recommendation and Critic findings", expanded=False):
-        st.markdown(f"**Recommendation:** {product_result.critic.recommendation.headline}")
-        st.write(product_result.critic.explanation)
-        st.write(f"**Critic verdict:** {product_result.critic.verdict.value}")
-        if product_result.critic.issues:
-            st.write("**Validation findings**")
-            for issue in product_result.critic.issues:
-                st.write(f"- {issue}")
-        else:
-            st.success("No Critic issues recorded for this product.")
+        _recommendation_card(product_result)
 else:
     st.caption("Run the pipeline to enable product-level insights.")
 
