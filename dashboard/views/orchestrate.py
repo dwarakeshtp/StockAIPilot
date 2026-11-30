@@ -33,17 +33,25 @@ st.markdown("""
 .sp-orch-product-name { color:#142238; font-size:.94rem; font-weight:850; }
 .sp-orch-product-meta { color:#64748b; font-size:.71rem; margin-top:2px; }
 .sp-orch-product-code { margin-left:auto; color:#42617f; background:#f1f5f9; border:1px solid #e2e8f0; border-radius:7px; padding:4px 7px; font-size:.67rem; font-weight:750; }
-.sp-orch-prep { padding:9px 12px; border-radius:10px; background:#f1f6ff; border:1px solid #d9e7ff; color:#315b91; font-size:.73rem; font-weight:700; margin:9px 0 12px; }
-.sp-orch-prep span { color:#64748b; font-weight:500; }
-.sp-agent-card { min-height:170px; height:100%; padding:12px 11px; border-radius:13px; background:#fff; border:1px solid #dfe7f1; border-top:3px solid var(--agent); box-shadow:0 4px 13px rgba(18,40,75,.045); box-sizing:border-box; }
-.sp-agent-head { display:flex; align-items:center; gap:8px; margin-bottom:9px; }
-.sp-agent-icon { width:32px; height:32px; border-radius:10px; background:var(--soft); display:flex; align-items:center; justify-content:center; font-size:1rem; }
-.sp-agent-name { color:#142238; font-size:.76rem; font-weight:850; line-height:1.2; }
-.sp-agent-status { display:inline-flex; align-items:center; gap:5px; margin-top:5px; color:var(--status); font-size:.63rem; font-weight:800; }
-.sp-agent-status i { width:6px; height:6px; border-radius:50%; background:var(--status); }
-.sp-agent-output { color:#40536d; font-size:.71rem; line-height:1.45; min-height:48px; }
-.sp-agent-foot { border-top:1px solid #edf1f6; margin-top:9px; padding-top:7px; display:flex; justify-content:space-between; gap:5px; color:#718096; font-size:.63rem; }
-.sp-agent-arrow { color:#8aa0ba; text-align:center; font-size:1.15rem; font-weight:900; padding-top:57px; }
+.sp-orch-prep { display:flex; align-items:center; gap:12px; padding:10px 14px; margin:9px 0 12px; background:#fff; border:1px solid #e2e8f0; border-left:4px solid #64748b; border-radius:12px; box-shadow:0 3px 12px rgba(18,40,75,.035); }
+.sp-orch-prep-icon { width:34px; height:34px; min-width:34px; display:flex; align-items:center; justify-content:center; border-radius:10px; background:#f1f5f9; font-size:1rem; }
+.sp-orch-prep-title { color:#142238; font-size:.8rem; font-weight:850; }
+.sp-orch-prep-sub { color:#64748b; font-size:.7rem; margin-top:1px; }
+.sp-orch-prep-meta { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; }
+.sp-agent-card { position:relative; display:flex; flex-direction:column; min-height:196px; height:100%; padding:13px 14px; border-radius:14px; background:#fff; border:1px solid #e2e8f0; border-top:3px solid var(--c); box-shadow:0 4px 14px rgba(18,40,75,.045); box-sizing:border-box; }
+.sp-agent-step { position:absolute; top:11px; right:12px; color:var(--c); background:var(--soft); border-radius:999px; padding:2px 8px; font-size:.6rem; font-weight:900; }
+.sp-agent-head { display:flex; align-items:center; gap:10px; margin-bottom:10px; padding-right:34px; }
+.sp-agent-icon { width:40px; height:40px; min-width:40px; border-radius:11px; background:var(--soft); display:flex; align-items:center; justify-content:center; font-size:1.15rem; }
+.sp-agent-name { color:#142238; font-size:.8rem; font-weight:850; line-height:1.2; }
+.sp-agent-status { display:inline-flex; align-items:center; gap:5px; margin-top:4px; padding:2px 8px; border-radius:999px; background:var(--sbg); color:var(--s); font-size:.6rem; font-weight:850; }
+.sp-agent-status i { width:6px; height:6px; border-radius:50%; background:var(--s); }
+.sp-agent-label { color:#64748b; font-size:.62rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.sp-agent-value { color:#142238; font-size:1.25rem; font-weight:900; line-height:1.2; margin-top:2px; }
+.sp-agent-help { color:#52647b; font-size:.7rem; line-height:1.45; margin-top:3px; flex:1; }
+.sp-agent-foot { border-top:1px solid #edf1f6; margin-top:10px; padding-top:8px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px 8px; color:#52647b; font-size:.64rem; font-weight:700; }
+.sp-agent-foot .sp-step-bar { grid-column:1 / -1; }
+.sp-agent-arrow { display:flex; align-items:center; justify-content:center; height:196px; }
+.sp-agent-arrow span { width:26px; height:26px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#fff; border:1px solid #dbe3ee; color:#64748b; font-size:.85rem; font-weight:900; box-shadow:0 2px 6px rgba(18,40,75,.06); }
 .sp-kpi { display:flex; gap:12px; align-items:center; background:#fff; border:1px solid #e2e8f0; border-top:3px solid var(--c); border-radius:13px; padding:13px 14px; box-shadow:0 3px 12px rgba(18,40,75,.04); }
 .sp-kpi-icon { width:40px; height:40px; min-width:40px; display:flex; align-items:center; justify-content:center; border-radius:11px; background:var(--soft); color:var(--c); font-size:1.1rem; font-weight:900; }
 .sp-kpi-label { color:#64748b; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
@@ -69,7 +77,7 @@ st.markdown("""
 .sp-step-meta.err { color:#c2343e; }
 .sp-callout { display:flex; gap:9px; align-items:flex-start; padding:10px 12px; margin-top:10px; border-radius:11px; font-size:.75rem; line-height:1.45; background:var(--soft); color:#2a3b55; border:1px solid var(--line); }
 .sp-callout b { color:var(--c); }
-@media(max-width:900px) { .sp-orch-title { font-size:1.4rem; } .sp-agent-card { min-height:150px; padding:9px; } }
+@media(max-width:900px) { .sp-orch-title { font-size:1.4rem; } .sp-agent-card { min-height:180px; padding:10px; } }
 </style>
 """, unsafe_allow_html=True)
 
@@ -78,19 +86,38 @@ def _safe(value: object) -> str:
     return html.escape(str(value))
 
 
-def _agent_card(title: str, icon: str, color: str, soft: str, status: str,
-                output: str, duration: str, detail: str) -> None:
+def _agent_card(step: str, title: str, icon: str, color: str, soft: str, status: str,
+                label: str, value: str, helper: str, duration: str, share: float) -> None:
+    """Agent card in the same style as the outcome KPIs: icon, status, result, timing."""
+    done = status == "Completed"
+    s_color, s_bg = ("#0b8a55", "#e6f7f0") if done else ("#64748b", "#f1f5f9")
     st.markdown(
-        f"""
-        <div class="sp-agent-card" style="--agent:{color};--soft:{soft};--status:{'#0b9660' if status == 'Completed' else '#8794a7'}">
-          <div class="sp-agent-head"><div class="sp-agent-icon">{icon}</div><div>
-            <div class="sp-agent-name">{title}</div>
-            <div class="sp-agent-status"><i></i>{status}</div>
-          </div></div>
-          <div class="sp-agent-output">{output}</div>
-          <div class="sp-agent-foot"><span>{detail}</span><span>{duration}</span></div>
-        </div>
-        """, unsafe_allow_html=True,
+        f'<div class="sp-agent-card" style="--c:{color};--soft:{soft};--s:{s_color};--sbg:{s_bg}">'
+        f'<span class="sp-agent-step">{step}</span>'
+        f'<div class="sp-agent-head"><div class="sp-agent-icon">{icon}</div><div>'
+        f'<div class="sp-agent-name">{_safe(title)}</div>'
+        f'<div class="sp-agent-status"><i></i>{_safe(status)}</div></div></div>'
+        f'<div class="sp-agent-label">{_safe(label)}</div>'
+        f'<div class="sp-agent-value">{_safe(value)}</div>'
+        f'<div class="sp-agent-help">{_safe(helper)}</div>'
+        f'<div class="sp-agent-foot"><span>Run time</span><span>{_safe(duration)}</span>'
+        f'<div class="sp-step-bar" style="--c:{color}"><span style="width:{max(share, 0):.0f}%">'
+        f'</span></div></div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+ARROW = '<div class="sp-agent-arrow"><span>›</span></div>'
+
+
+def _prep_strip(meta: str) -> None:
+    """Data-preparation banner above the agent cards."""
+    st.markdown(
+        '<div class="sp-orch-prep"><div class="sp-orch-prep-icon">🧹</div><div>'
+        '<div class="sp-orch-prep-title">01 · Data preparation</div>'
+        '<div class="sp-orch-prep-sub">Ingest history → clean observations → build forecast '
+        f'features</div></div><div class="sp-orch-prep-meta">{meta}</div></div>',
+        unsafe_allow_html=True,
     )
 
 
@@ -173,27 +200,35 @@ if result:
     inventory_entries = _trace_for(result, ("inventory",))
     critic_entries = _trace_for(result, ("critic",))
     prep_ms = sum(t.duration_ms for t in prep_entries)
-    st.markdown(f'<div class="sp-orch-prep">01&nbsp; DATA PREPARATION &nbsp;·&nbsp; {len(prep_entries)} stages &nbsp;·&nbsp; {prep_ms / 1000:.2f}s <span> — ingest history, clean observations and build forecast features</span></div>', unsafe_allow_html=True)
-
-    forecast_output = f"<strong>{_safe(result.forecast.model_used.upper())}</strong> selected · {result.forecast.total_forecast:,.0f} units forecast · {result.forecast.horizon}-day horizon"
-    risk_output = f"<strong>{_safe(result.risk.risk_level.value)}</strong> risk · {result.risk.confidence_score:.0f}/100 confidence · {result.risk.recent_anomaly_count} recent anomalies"
-    inventory_output = f"<strong>{_safe(result.inventory.action.value)}</strong> · {result.inventory.reorder_qty:,} units · {result.inventory.days_of_cover:.1f} days cover"
-    critic_output = f"<strong>{_safe(result.critic.verdict.value.replace('_', ' '))}</strong> · {len(result.critic.issues)} validation findings · {'Grounding passed' if result.critic.grounding_passed else 'Grounding check failed'}"
+    _prep_strip(
+        f'<span class="sp-tag" style="--c:#52647b;--soft:#f1f5f9">{len(prep_entries)} stages</span>'
+        f'<span class="sp-tag" style="--c:#0b8a55;--soft:#e6f7f0">{prep_ms / 1000:.2f} s</span>'
+    )
+    fc_, rk_, iv_, cr_ = result.forecast, result.risk, result.inventory, result.critic
     cards = [
-        ("Forecast Agent", "◈", "#2874f0", "#eaf1ff", forecast_entries, forecast_output, "Demand model", "02"),
-        ("Risk & Uncertainty", "⬡", "#8b5cf6", "#f2edff", risk_entries, risk_output, "Confidence & anomalies", "03"),
-        ("Inventory Planning", "▤", "#0b9b78", "#e6f7f2", inventory_entries, inventory_output, "Replenishment policy", "04"),
-        ("Critic & Approval", "✓", "#d97706", "#fff4e5", critic_entries, critic_output, "Validation & review", "05"),
+        ("02", "Forecast Agent", "📈", "#2874f0", "#eaf1ff", forecast_entries, "Selected model",
+         fc_.model_used.upper(), f"{fc_.total_forecast:,.0f} units over the next {fc_.horizon} days"),
+        ("03", "Risk & Uncertainty", "🛡️", "#8b5cf6", "#f2edff", risk_entries, "Risk level",
+         rk_.risk_level.value, f"{rk_.confidence_score:.0f}/100 confidence · "
+         f"{rk_.recent_anomaly_count} recent anomalies"),
+        ("04", "Inventory Planning", "📦", "#0b9b78", "#e6f7f2", inventory_entries, "Action",
+         iv_.action.value, f"{iv_.reorder_qty:,} units · {iv_.days_of_cover:.1f} days of cover"),
+        ("05", "Critic & Approval", "🧐", "#d97706", "#fff4e5", critic_entries, "Verdict",
+         cr_.verdict.value.replace("_", " "),
+         f"{len(cr_.issues)} finding{'' if len(cr_.issues) == 1 else 's'} · "
+         + ("grounding passed" if cr_.grounding_passed else "grounding failed")),
     ]
-    cols = st.columns([1, .12, 1, .12, 1, .12, 1], gap="small")
-    for index, (title, icon, color, soft, entries, output, detail, _step) in enumerate(cards):
+    agent_ms = [sum(t.duration_ms for t in card[5]) for card in cards]
+    longest = max(agent_ms) or 1
+    cols = st.columns([1, .1, 1, .1, 1, .1, 1], gap="small")
+    for index, (step, title, icon, color, soft, entries, label, value, helper) in enumerate(cards):
         with cols[index * 2]:
-            duration = f"{sum(t.duration_ms for t in entries) / 1000:.2f}s" if entries else "—"
-            _agent_card(title, icon, color, soft, "Completed" if entries else "Not run",
-                        output, duration, detail)
+            _agent_card(step, title, icon, color, soft, "Completed" if entries else "Not run",
+                        label, value, helper,
+                        f"{agent_ms[index] / 1000:.2f} s" if entries else "—",
+                        agent_ms[index] / longest * 100)
         if index < 3:
-            with cols[index * 2 + 1]:
-                st.markdown('<div class="sp-agent-arrow">›</div>', unsafe_allow_html=True)
+            cols[index * 2 + 1].markdown(ARROW, unsafe_allow_html=True)
 
     st.markdown('<div class="sp-orch-section" style="margin-top:20px">Latest workflow outcome</div>', unsafe_allow_html=True)
     fc, risk, inv, critic = result.forecast, result.risk, result.inventory, result.critic
@@ -280,19 +315,22 @@ if result:
                 '<div><b>Ready for approval.</b> The Critic found no blocking issues.</div></div>',
                 unsafe_allow_html=True)
 else:
-    st.markdown('<div class="sp-orch-prep">01&nbsp; DATA PREPARATION &nbsp;·&nbsp; <span>History ingestion → cleaning → feature engineering</span></div>', unsafe_allow_html=True)
-    cols = st.columns([1, .12, 1, .12, 1, .12, 1], gap="small")
+    _prep_strip('<span class="sp-tag" style="--c:#52647b;--soft:#f1f5f9">Awaiting run</span>')
+    cols = st.columns([1, .1, 1, .1, 1, .1, 1], gap="small")
     placeholders = [
-        ("Forecast Agent", "◈", "#2874f0", "#eaf1ff", "Demand model selection and 7-day forecast", "Model & forecast"),
-        ("Risk & Uncertainty", "⬡", "#8b5cf6", "#f2edff", "Confidence scoring and anomaly detection", "Risk signals"),
-        ("Inventory Planning", "▤", "#0b9b78", "#e6f7f2", "Safety stock, reorder point and quantity", "Replenishment"),
-        ("Critic & Approval", "✓", "#d97706", "#fff4e5", "14 validation rules and recommendation review", "Decision checks"),
+        ("02", "Forecast Agent", "📈", "#2874f0", "#eaf1ff", "Model & forecast",
+         "Demand model selection and 7-day forecast"),
+        ("03", "Risk & Uncertainty", "🛡️", "#8b5cf6", "#f2edff", "Risk signals",
+         "Confidence scoring and anomaly detection"),
+        ("04", "Inventory Planning", "📦", "#0b9b78", "#e6f7f2", "Replenishment",
+         "Safety stock, reorder point and quantity"),
+        ("05", "Critic & Approval", "🧐", "#d97706", "#fff4e5", "Decision checks",
+         "14 validation rules and recommendation review"),
     ]
-    for index, (title, icon, color, soft, output, detail) in enumerate(placeholders):
+    for index, (step, title, icon, color, soft, label, helper) in enumerate(placeholders):
         with cols[index * 2]:
-            _agent_card(title, icon, color, soft, "Awaiting run", output, "—", detail)
+            _agent_card(step, title, icon, color, soft, "Awaiting run", label, "—", helper, "—", 0)
         if index < 3:
-            with cols[index * 2 + 1]:
-                st.markdown('<div class="sp-agent-arrow">›</div>', unsafe_allow_html=True)
+            cols[index * 2 + 1].markdown(ARROW, unsafe_allow_html=True)
     st.info("Select a product and run the workflow to populate live agent outputs, timings and the execution timeline.")
     st.caption(f"{len(all_results)} product result(s) currently available in this session. Run the pipeline for the required number of products.")
