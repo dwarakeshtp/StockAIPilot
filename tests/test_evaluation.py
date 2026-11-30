@@ -108,6 +108,11 @@ def test_render_report_sections() -> None:
         "generated_at": "2026-01-01T00:00:00", "data_source": "test", "n_items": 1,
         "holdout_accuracy": {"by_model": {"arima": {"mae": 1.0, "rmse": 1.5, "mape": 0.2,
                                                     "wape": 0.1, "n": 7}}, "by_item": []},
+        "demand_shock_evaluation": {
+            "n_items": 1, "n_scenarios": 1,
+            "scenarios": [{"item_id": "A", "scenario": "spike", "history_shock_factor": 2.0,
+                           "model": "arima", "mae": 1.0, "rmse": 1.5, "wape": 0.1}],
+        },
         "inventory_simulation": {
             "days": 56,
             "totals": {p: {"stockout_days": 1.0, "lost_units": 2.0, "fill_rate": 0.9,
@@ -120,5 +125,6 @@ def test_render_report_sections() -> None:
                                                "verdict": "APPROVED"}]},
     }
     md = render_report(summary)
-    for heading in ("# Evaluation Report", "## 1.", "## 2.", "## 3.", "## Limitations"):
+    for heading in ("# Evaluation Report", "## 1.", "## 2.", "## 3.", "## 4.",
+                    "## Limitations"):
         assert heading in md

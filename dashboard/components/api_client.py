@@ -170,6 +170,12 @@ class StockPilotClient:
                 return None
             raise
 
+    
+    def holdout(self, item_ids: list[str] | None = None) -> dict[str, Any]:
+        """Fetch live holdout metrics for latest forecast runs."""
+        return self._get("/evaluation/holdout", item_ids=item_ids)
+
+
 
 _client: StockPilotClient | None = None
 

@@ -36,6 +36,25 @@ class InventoryAgent(BaseAgent):
 
     name = "inventory_agent"
     role = "Inventory Planning Agent - replenishment planner"
+    narrative_task = "Explain the replenishment recommendation and the main driver behind it."
+
+    @staticmethod
+    def narrative_facts(output: InventoryOutput) -> dict[str, Any]:
+        """Facts behind the inventory narrative (keys shared with the Critic facts)."""
+        return {
+            "item_id": output.item_id,
+            "recommended_action": output.action.value,
+            "order_quantity_units": output.reorder_qty,
+            "safety_stock": round(output.safety_stock, 1),
+            "reorder_point": round(output.reorder_point, 1),
+            "inventory_position": round(output.inventory_position, 1),
+            "days_of_cover": round(output.days_of_cover, 1),
+            "stockout_probability": output.stockout_probability,
+            "lead_time_days": output.params.lead_time_days,
+            "service_level": output.service_level,
+            "mean_daily_demand": round(output.mean_daily_demand, 1),
+            "projected_stockout_date": str(output.projected_stockout_date or "none"),
+        }
 
     def run(
         self,
@@ -157,23 +176,7 @@ class InventoryAgent(BaseAgent):
             overrides_applied=overrides,
             reasoning=reasoning,
         )
-        output.narrative = self.narrate(
-            "Explain the replenishment recommendation and the main driver behind it.",
-            {
-                "item_id": item_id,
-                "action": action.value,
-                "reorder_qty": qty,
-                "safety_stock": round(ss, 1),
-                "reorder_point": round(rop, 1),
-                "inventory_position": round(ip, 1),
-                "days_of_cover": round(cover, 1),
-                "stockout_probability": round(p_stockout, 2),
-                "lead_time_days": lt,
-                "service_level": service_level,
-                "mean_daily_demand": round(mu, 1),
-                "projected_stockout_date": str(projection.stockout_date or "none"),
-            },
-        )
+        output.narrative = self.narrate_output(output)
         self.logger.info("inventory_planned", item_id=item_id, action=action.value, qty=qty,
                          stockout_probability=round(p_stockout, 3))
         return output

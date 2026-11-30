@@ -133,8 +133,12 @@ class LLMSettings(BaseModel):
     provider: LLMProvider = "none"
     temperature: float = 0.2
     timeout_seconds: int = 30
-    max_tokens: int = 400
+    max_tokens: int = 500
     narrate_all_agents: bool = True
+    # batched: one call per decision returns every narrative plus the Critic explanation.
+    # per_agent: each agent asks for its own narrative, then the Critic explains.
+    narration: Literal["batched", "per_agent"] = "batched"
+    cache_size: int = Field(default=256, ge=0)
     enable_fallback: bool = True
     openrouter_api_key: str | None = None
     openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
@@ -197,6 +201,24 @@ class DatabaseSettings(BaseModel):
         return Path(self.url.removeprefix(SQLITE_PREFIX))
 
 
+class PerformanceSettings(BaseModel):
+    """Concurrency and caching knobs (none of them change results)."""
+
+    # Worker processes for multi-item runs: 0 = auto, 1 = run items sequentially.
+    max_workers: int = Field(default=0, ge=0, le=32)
+    # Batches smaller than this run in-process (worker start-up costs a few seconds).
+    min_batch_for_workers: int = Field(default=4, ge=2)
+    # Per-item model runs kept in memory (re-runs and Critic revisions reuse them).
+    forecast_cache_size: int = Field(default=128, ge=0)
+
+    def workers_for(self, n_items: int) -> int:
+        """Worker processes to use for a batch of ``n_items``."""
+        if n_items < self.min_batch_for_workers:
+            return 1
+        auto = min(4, max(1, (os.cpu_count() or 2) - 1))
+        return max(1, min(self.max_workers or auto, n_items))
+
+
 class ApiSettings(BaseModel):
     """FastAPI server location (the dashboard reads ``base_url``)."""
 
@@ -217,6 +239,7 @@ class Settings(BaseModel):
     outputs: OutputSettings = Field(default_factory=OutputSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
+    performance: PerformanceSettings = Field(default_factory=PerformanceSettings)
 
     def resolve_paths(self, root: Path = PROJECT_ROOT) -> Settings:
         """Return a copy where every relative path is anchored at ``root``."""
@@ -262,6 +285,7 @@ _ENV_TO_LLM_FIELD: dict[str, str] = {
 _ENV_TO_FIELD: dict[str, tuple[str, str]] = {
     "STOCKPILOT_DATABASE_URL": ("database", "url"),
     "STOCKPILOT_API_URL": ("api", "base_url"),
+    "STOCKPILOT_MAX_WORKERS": ("performance", "max_workers"),
 }
 
 

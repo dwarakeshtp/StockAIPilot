@@ -1,15 +1,8 @@
 """Ingestion layer: load sales, prices, calendar and inventory into SQLite.
 
-Three entry points feed the same normalised tables (see :mod:`src.db.schema`):
-
-* :func:`load_from_m5_raw` - the whole store/category from the raw M5 CSVs
-  (CA_1 FOODS: ~1,400 items x 1,941 days), plus the 28-day evaluation holdout.
-* :func:`load_from_processed_seed` - the committed 12-item parquet subset, used
-  when the raw CSVs are not downloaded.
-* :func:`load_dataset` - any in-memory :class:`SalesDataset` (tests, synthetic data).
-
-:func:`init_db` picks a source and is idempotent: it does nothing when the
-database already holds data, unless ``rebuild=True``.
+The loader keeps product selection and inventory parameters aligned. M5 contains
+sales and prices, but not stock levels or supplier terms; missing inventory rows
+are therefore generated and explicitly marked as simulated.
 """
 
 from __future__ import annotations
@@ -35,6 +28,7 @@ from src.data.ingestion import (
 from src.data.simulate_inventory import (
     INVENTORY_PARAM_COLUMNS,
     load_inventory_params,
+    save_inventory_params,
     simulate_inventory_params,
 )
 from src.db.engine import get_engine
@@ -77,14 +71,7 @@ def _iso(dates: pd.Series) -> pd.Series:
 
 
 def price_spells(daily: pd.DataFrame) -> pd.DataFrame:
-    """Compress daily prices into spells of consecutive days with the same price.
-
-    Args:
-        daily: Frame with ``item_id``, ``date`` and ``sell_price`` (NaN = no price).
-
-    Returns:
-        Frame with ``item_id``, ``start_date``, ``end_date`` (ISO text), ``sell_price``.
-    """
+    """Compress daily prices into spells of consecutive days with the same price."""
     df = daily[["item_id", "date", "sell_price"]].dropna(subset=["sell_price"])
     if df.empty:
         return pd.DataFrame(columns=["item_id", "start_date", "end_date", "sell_price"])
@@ -101,7 +88,7 @@ def price_spells(daily: pd.DataFrame) -> pd.DataFrame:
 
 
 def _calendar_frame(frames: list[pd.DataFrame]) -> pd.DataFrame:
-    """Union of daily calendar rows; derives M5-aligned ``d``/``wm_yr_wk`` when absent."""
+    """Union daily calendar rows; derive M5-aligned keys when absent."""
     cal = pd.concat(frames, ignore_index=True)
     cal["date"] = pd.to_datetime(cal["date"])
     cal = cal.drop_duplicates("date", keep="last").sort_values("date").reset_index(drop=True)
@@ -118,7 +105,7 @@ def _calendar_frame(frames: list[pd.DataFrame]) -> pd.DataFrame:
 
 
 def _items_frame(ids: pd.DataFrame, demo_ids: list[str], settings: Settings) -> pd.DataFrame:
-    """Item master rows enriched with catalog display metadata."""
+    """Item master rows enriched with curated catalogue metadata where available."""
     catalog = load_catalog(settings.data.catalog_path)
     out = ids.drop_duplicates("item_id").sort_values("item_id").reset_index(drop=True)
     product = out["item_id"].map(catalog.get)
@@ -133,45 +120,115 @@ def _items_frame(ids: pd.DataFrame, demo_ids: list[str], settings: Settings) -> 
 
 def choose_demo_items(settings: Settings, item_ids: list[str],
                       window: pd.DataFrame | None = None) -> list[str]:
-    """Demo SKUs shown by default: configured ids, else catalog items, else a selection."""
-    available = set(item_ids)
-    configured = [i for i in settings.data.item_ids if i in available]
-    if configured:
-        return sorted(configured)
-    catalogued = [i for i in load_catalog(settings.data.catalog_path) if i in available]
-    if catalogued:
-        return sorted(catalogued)
-    if window is not None and len(item_ids) > settings.data.n_items:
-        return sorted(select_items(window, settings.data.n_items))
-    return sorted(item_ids)
+    """Choose up to ``n_items`` SKUs, retaining curated examples and adding variety.
+
+    Explicit ``data.item_ids`` is treated as an allow-list. With automatic
+    selection, catalogue SKUs are retained first, then the remaining slots are
+    filled from the M5 demand profile. Unknown M5 IDs keep their original code;
+    M5 does not reveal their real-world product names.
+    """
+    available = sorted(set(item_ids))
+    if not available:
+        return []
+
+    configured_ids = list(settings.data.item_ids)
+    if configured_ids:
+        configured = sorted(set(configured_ids).intersection(available))
+        missing = sorted(set(configured_ids) - set(available))
+        if missing:
+            logger.warning("configured_demo_items_not_found", item_ids=missing)
+        return configured[: settings.data.n_items]
+
+    target = min(settings.data.n_items, len(available))
+    catalogued = sorted(set(load_catalog(settings.data.catalog_path)).intersection(available))
+    selected = catalogued[:target]
+    if len(selected) == target:
+        return selected
+
+    remaining = [item for item in available if item not in set(selected)]
+    needed = target - len(selected)
+    if window is not None and remaining:
+        candidates = select_items(window.reindex(remaining), min(needed, len(remaining)))
+    else:
+        candidates = remaining[:needed]
+    selected.extend(item for item in candidates if item not in set(selected))
+
+    # select_items can return fewer than requested when few SKUs meet its
+    # mid-volume criteria; fill deterministically so the configured count holds.
+    if len(selected) < target:
+        selected_set = set(selected)
+        selected.extend(item for item in remaining if item not in selected_set)
+    return sorted(selected[:target])
 
 
 def _inventory_frame(settings: Settings, sales: pd.DataFrame, demo_ids: list[str],
                      inventory: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Simulated positions for every item; demo items keep the committed CSV values."""
-    if inventory is not None:
-        params = inventory.copy()
+    """Return exactly one inventory row per sales SKU and sync the inventory CSV.
+
+    Existing CSV/custom inventory values take precedence for matching SKUs.
+    Newly added SKUs receive deterministic simulated parameters. Since M5 has
+    no stock or supplier data, generated rows are always marked simulated.
+    """
+    expected_ids = sorted(sales["item_id"].astype(str).unique().tolist())
+    if not expected_ids:
+        return pd.DataFrame(columns=INVENTORY_PARAM_COLUMNS + ["updated_at"])
+
+    generated = simulate_inventory_params(sales, seed=settings.data.random_seed)
+    path = settings.data.inventory_params_path
+    existing = inventory.copy() if inventory is not None else pd.DataFrame()
+    if existing.empty and path.exists():
+        existing = load_inventory_params(path)
+
+    if not existing.empty:
+        missing_columns = [column for column in INVENTORY_PARAM_COLUMNS
+                           if column not in existing.columns]
+        if missing_columns:
+            raise ValueError(f"Inventory parameters missing columns: {missing_columns}")
+        existing = existing[INVENTORY_PARAM_COLUMNS].copy()
+        existing["item_id"] = existing["item_id"].astype(str)
+        existing = existing[existing["item_id"].isin(expected_ids)]
+        if existing["item_id"].duplicated().any():
+            duplicates = sorted(existing.loc[
+                existing["item_id"].duplicated(False), "item_id"].unique().tolist())
+            raise ValueError(f"Duplicate inventory parameter rows for SKUs: {duplicates[:10]}")
+        generated = generated[~generated["item_id"].isin(existing["item_id"])]
+        params = pd.concat([generated, existing], ignore_index=True)
     else:
-        params = simulate_inventory_params(sales, seed=settings.data.random_seed)
-        path = settings.data.inventory_params_path
-        if path.exists():
-            seeded = load_inventory_params(path)
-            seeded = seeded[seeded["item_id"].isin(demo_ids)]
-            if set(demo_ids).issubset(set(seeded["item_id"])):
-                params = pd.concat([params[~params["item_id"].isin(demo_ids)], seeded],
-                                   ignore_index=True)
+        params = generated
+
+    missing = sorted(set(expected_ids) - set(params["item_id"].astype(str)))
+    if missing:
+        raise ValueError(f"Inventory parameters could not be generated for SKUs: {missing[:10]}")
+
+    params = params.drop_duplicates("item_id", keep="last")
+    params = params[params["item_id"].isin(expected_ids)]
     params = params[INVENTORY_PARAM_COLUMNS].sort_values("item_id").reset_index(drop=True)
-    params["is_simulated"] = params["is_simulated"].astype(bool)
+    params["is_simulated"] = params["is_simulated"].map(
+        lambda value: str(value).strip().lower() in {"true", "1", "yes"}
+        if isinstance(value, str) else bool(value)
+    )
+    if params["item_id"].duplicated().any() or set(params["item_id"]) != set(expected_ids):
+        raise ValueError("Inventory synchronisation failed: SKU coverage is not one-to-one.")
+
+    save_inventory_params(params, path)
     params["updated_at"] = str(utc_now())
+    logger.info("inventory_params_synchronised", items=len(params), demo_items=len(demo_ids),
+                csv_path=str(path))
     return params
 
 
 def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: pd.DataFrame,
                  sales: pd.DataFrame, spells: pd.DataFrame, holdout: pd.DataFrame | None,
                  inventory: pd.DataFrame, settings: Settings, started: float) -> LoadReport:
-    """Replace every data table in a single transaction and record ``meta``."""
-    holdout = holdout if holdout is not None else pd.DataFrame(columns=["item_id", "date",
-                                                                         "units"])
+    """Replace every data table in one transaction and record load metadata."""
+    holdout = holdout if holdout is not None else pd.DataFrame(columns=["item_id", "date", "units"])
+    expected_items = set(items["item_id"].astype(str))
+    inventory_items = set(inventory["item_id"].astype(str))
+    if expected_items != inventory_items:
+        missing = sorted(expected_items - inventory_items)
+        extra = sorted(inventory_items - expected_items)
+        raise ValueError(f"Items/inventory are out of sync. Missing={missing[:10]}, extra={extra[:10]}")
+
     report = LoadReport(
         source=source, items=len(items),
         demo_items=items.loc[items["is_demo"], "item_id"].tolist(),
@@ -185,8 +242,7 @@ def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: 
         clear_data_tables(conn)
         for name, frame in (("items", items), ("calendar", calendar),
                             ("daily_sales", sales[["item_id", "date", "units"]]),
-                            ("prices", spells), ("sales_holdout", holdout[["item_id", "date",
-                                                                           "units"]]),
+                            ("prices", spells), ("sales_holdout", holdout[["item_id", "date", "units"]]),
                             ("inventory_positions", inventory)):
             frame.to_sql(name, conn, if_exists="append", index=False, chunksize=50_000)
         report.seconds = round(time.perf_counter() - started, 2)
@@ -196,9 +252,9 @@ def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: 
             "first_sales_date": report.first_date or "", "last_sales_date": report.last_date or "",
             "load_report": json.dumps(report.to_dict()),
         }
-        conn.execute(meta.insert(), [{"key": k, "value": v} for k, v in entries.items()])
-    logger.info("database_loaded", **{k: v for k, v in report.to_dict().items()
-                                      if k != "demo_items"})
+        conn.execute(meta.insert(), [{"key": key, "value": value} for key, value in entries.items()])
+    logger.info("database_loaded", **{key: value for key, value in report.to_dict().items()
+                                      if key != "demo_items"})
     return report
 
 
@@ -212,7 +268,7 @@ def _units(frame: pd.DataFrame) -> pd.DataFrame:
 def load_dataset(engine: Engine, settings: Settings, dataset: SalesDataset,
                  source: str | None = None, inventory: pd.DataFrame | None = None,
                  demo_ids: list[str] | None = None) -> LoadReport:
-    """Load an in-memory dataset (synthetic, processed seed, ...) into the database."""
+    """Load an in-memory dataset into the database."""
     started = time.perf_counter()
     sales = dataset.sales.copy()
     sales["date"] = pd.to_datetime(sales["date"])
@@ -231,7 +287,7 @@ def load_dataset(engine: Engine, settings: Settings, dataset: SalesDataset,
 
 
 def load_from_processed_seed(engine: Engine, settings: Settings) -> LoadReport:
-    """Load the committed 12-item parquet subset (no raw CSVs required)."""
+    """Load the committed processed parquet subset (no raw CSVs required)."""
     cfg = settings.data
     source = ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path)
     if not source.available():
@@ -281,8 +337,8 @@ def load_from_m5_raw(engine: Engine, settings: Settings) -> LoadReport:
     weekly = raw._read_prices(cfg.store_id, item_ids)
     daily_prices = weekly.merge(calendar[["date", "wm_yr_wk"]], on="wm_yr_wk", how="inner")
     spells = price_spells(daily_prices)
-
     holdout = raw._read_future_actuals(cfg.store_id, item_ids, cal)
+
     sim_sales = sales.assign(date=pd.to_datetime(sales["date"]))
     last = sim_sales["date"].max()
     recent = sim_sales[sim_sales["date"] > last - pd.Timedelta(days=28)]
@@ -299,7 +355,7 @@ def load_from_m5_raw(engine: Engine, settings: Settings) -> LoadReport:
 
 
 def read_meta(engine: Engine) -> dict[str, str]:
-    """All ``meta`` entries (empty when the database is not initialised)."""
+    """All metadata entries (empty when the database is not initialised)."""
     if not inspect(engine).has_table("meta"):
         return {}
     with engine.connect() as conn:
@@ -344,7 +400,7 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
         return load_from_m5_raw(engine, settings)
     if source == "raw":
         raise FileNotFoundError(f"Raw M5 CSVs not found in {settings.data.raw_dir}. "
-                                "Run `python scripts/download_data.py` first.")
+                                "Run `python scripts/download_m5.py` first.")
     cfg = settings.data
     if ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path).available():
         return load_from_processed_seed(engine, settings)

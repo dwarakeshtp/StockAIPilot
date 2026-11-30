@@ -45,5 +45,6 @@ class Services:
         )
 
     def close(self) -> None:
-        """Stop the job worker."""
+        """Stop the job worker and the pipeline worker processes."""
         self.jobs.shutdown(wait=False)
+        self.pipeline.close()

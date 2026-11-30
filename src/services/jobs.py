@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import Future, ThreadPoolExecutor
 
+from src.agents.schemas import PipelineResult
 from src.db.stores import Job, JobStore
 from src.logging.logger import get_logger
 from src.services.pipeline import PipelineService
@@ -14,8 +15,9 @@ logger = get_logger(__name__)
 class JobService:
     """Queues pipeline batches on a single worker thread and tracks progress in ``jobs``.
 
-    One worker matches the pipeline lock: jobs run one after another, and HTTP
-    requests return immediately with a job id that clients poll.
+    Jobs run one after another (each large batch fans out to the pipeline's
+    worker processes), and HTTP requests return immediately with a job id that
+    clients poll.
     """
 
     def __init__(self, pipeline: PipelineService, store: JobStore) -> None:
@@ -40,14 +42,16 @@ class JobService:
 
     def _execute(self, job_id: str, item_ids: list[str]) -> None:
         self.store.mark_running(job_id)
+
+        def progress(item_id: str, result: PipelineResult | None, error: Exception | None) -> None:
+            if error is None:
+                self.store.record_progress(job_id, run_id=result.run_id)
+            else:
+                logger.error("job_item_failed", job_id=job_id, item_id=item_id, exc_info=error)
+                self.store.record_progress(job_id, error=f"{item_id}: {error}")
+
         try:
-            for item_id in item_ids:
-                try:
-                    result = self.pipeline.run_item(item_id)
-                    self.store.record_progress(job_id, run_id=result.run_id)
-                except Exception as exc:  # noqa: BLE001 - one bad item must not stop the batch
-                    logger.exception("job_item_failed", job_id=job_id, item_id=item_id)
-                    self.store.record_progress(job_id, error=f"{item_id}: {exc}")
+            self.pipeline.run_batch(item_ids, progress)
             self.store.finish(job_id)
         except Exception as exc:  # noqa: BLE001
             logger.exception("job_failed", job_id=job_id)

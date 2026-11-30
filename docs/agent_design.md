@@ -1,9 +1,12 @@
 # Agent Design
 
 All agents extend `BaseAgent` (`src/agents/base_agent.py`). It provides `run(...)`, which
-returns a pydantic model, and `narrate(task, facts)`. `narrate` asks the configured LLM
-for one or two sentences and returns them only if they pass the grounding check. Thresholds
-live in `config/settings.yaml`.
+returns a pydantic model. Narrating agents also declare a `narrative_task` and a
+`narrative_facts(output)` builder. By default (`llm.narration: batched`) the Critic writes
+every narrative together with its explanation in one LLM call, after the verdict is final
+(see section 4). With `per_agent`, each agent calls `narrate(task, facts)` itself. Either
+way, text is kept only if it passes the grounding check. Thresholds live in
+`config/settings.yaml`.
 
 ## 1. Forecast Agent - `src/agents/forecast_agent.py`
 
@@ -108,11 +111,17 @@ service level (default 0.95).
 4. Otherwise the verdict is **APPROVED**.
 
 **Explanation.** The Critic builds a facts dict (forecast, model, metrics, confidence, risk,
-SS, ROP, quantity, stockout probability, issues) and asks the LLM for a short business
-explanation. The grounding check (`src/agents/grounding.py`) extracts every number from the
-text; each must match a fact within max(0.5, 2%), or a fact × 100 for percentages, after
-dates and SKU codes are stripped. Text that fails falls back to a deterministic template.
-`grounding_passed` and `explanation_source` are recorded.
+SS, ROP, quantity, stockout probability, warnings and critical issues). It adds the extra
+facts of each agent that still needs a narrative, sending shared facts only once. The facts
+go out as compact JSON (no indentation, no nulls, floats rounded to 3 decimals). One LLM call
+(`src/agents/narration.py`) returns a JSON object with the explanation and those narratives.
+The call is skipped for `NEEDS_REVISION` drafts. The what-if graph narrates only the
+re-planned inventory. The grounding check (`src/agents/grounding.py`) runs on each section
+separately. It extracts every number from the text; each must match a fact within
+max(0.5, 2%), or a fact × 100 for percentages, after dates and SKU codes are stripped. A
+failing explanation falls back to a deterministic template, and a failing narrative is
+dropped. A plain-text reply is treated as the explanation. `grounding_passed` and
+`explanation_source` are recorded.
 
 ## 5. Agent collaboration
 

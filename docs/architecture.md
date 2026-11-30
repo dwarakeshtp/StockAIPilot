@@ -15,8 +15,8 @@ flowchart TB
         RT["FastAPI routers<br/>system, items, inventory, forecasts, runs,<br/>jobs, recommendations, decisions, evaluation"]
     end
     subgraph SVC["Services - src/services/"]
-        PS["PipelineService<br/>(lock: one agent run at a time)"]
-        JS["JobService<br/>(single-worker executor)"]
+        PS["PipelineService<br/>(lock: one in-process agent run at a time)"]
+        JS["JobService<br/>(single job thread; batches fan out<br/>to PipelinePool worker processes)"]
         DS["DecisionService"]
         ES["EvaluationService"]
     end
@@ -130,13 +130,13 @@ sequenceDiagram
         UI->>A: GET /jobs/{job_id}
         A-->>UI: status, done/total -> progress bar
     end
-    loop each item (worker thread)
-        J->>S: run_item(item_id)
-        S->>G: invoke (under the pipeline lock)
+    J->>S: run_batch(items)
+    par each item (worker process when >= 4 items, else in-process under the lock)
+        S->>G: invoke
         G->>R: item_sales / inventory / future calendar
         R->>DB: SELECT v_daily_sales (last 730 days), inventory_positions, calendar
         G->>G: clean -> features -> Forecast -> Risk -> Inventory -> Critic (revise once)
-        G-->>L: narrate / explain (grounded) or template
+        G-->>L: one call: explanation + agent narratives (grounded) or templates
         S->>DB: INSERT pipeline_runs (result_json + summary columns)
         J->>DB: UPDATE jobs (done += 1, run_ids)
     end
@@ -168,7 +168,8 @@ sequenceDiagram
     alt NEEDS_REVISION (first time)
         C-->>G: revision hint -> back to the Forecast Agent
     else final verdict
-        C-->>G: CriticOutput (verdict, issues, grounded explanation)
+        C->>C: one LLM call: explanation + Forecast/Risk/Inventory narratives
+        C-->>G: CriticOutput (verdict, issues, grounded explanation), narratives set
     end
 ```
 

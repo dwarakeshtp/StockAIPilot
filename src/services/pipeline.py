@@ -16,6 +16,7 @@ from src.data.cleaning import clean_item_sales
 from src.db.repository import SQLiteRepository
 from src.db.stores import RUN_KIND_PIPELINE, RUN_KIND_WHAT_IF, RunStore, SQLDecisionStore
 from src.orchestration.decisions import DecisionType
+from src.orchestration.parallel import ItemCallback
 from src.orchestration.runner import PipelineRunner
 
 ORDER_ACTIONS = {InventoryAction.REORDER, InventoryAction.EXPEDITE}
@@ -95,6 +96,24 @@ class PipelineService:
         if persist:
             self.run_store.save(result)
         return result
+
+    def run_batch(self, item_ids: list[str], on_item: ItemCallback) -> None:
+        """Run and store several items, calling ``on_item(item, result, error)`` per item.
+
+        Large batches run in worker processes, which have their own agents and
+        so do not take the lock; the rest run in-process under it.
+        """
+        def persist(item: str, result: PipelineResult | None, error: Exception | None) -> None:
+            if result is not None:
+                self.run_store.save(result)
+            on_item(item, result, error)
+
+        self.runner.run_each(item_ids, persist,
+                             run_one=lambda item: self._locked(lambda: self.runner.run_item(item)))
+
+    def close(self) -> None:
+        """Stop pipeline worker processes."""
+        self.runner.close()
 
     def history(self, item_id: str) -> pd.DataFrame:
         """Cleaned daily history with imputation and stockout flags."""

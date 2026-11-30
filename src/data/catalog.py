@@ -1,23 +1,19 @@
-"""Product catalog: human-readable names for the anonymised M5 item codes.
+"""Product catalog for StockAIPilot.
 
-M5 hides real product identities, so the names in ``data/reference/product_catalog.csv``
-are illustrative labels chosen to match each item's sales profile (volume, price,
-intermittency). Items missing from the catalog fall back to their item code.
-Names must not contain digits: the grounding check treats any number in LLM text
-as a fact that has to be verified.
+The original M5 dataset anonymises item identities. The first 12 curated entries
+retain their existing illustrative names. Other FOODS SKUs are given stable,
+representative grocery names in product_catalog.csv for a consistent dashboard.
+Those additional names are synthetic labels, not verified Walmart descriptions.
 """
-
 from __future__ import annotations
 
 from pathlib import Path
-
 import pandas as pd
 from pydantic import BaseModel
 
 
 class Product(BaseModel):
     """Display metadata for one item."""
-
     item_id: str
     name: str
     department: str = "Unknown"
@@ -27,28 +23,38 @@ class Product(BaseModel):
 
     @property
     def label(self) -> str:
-        """Name plus item code, e.g. ``Bananas (FOODS_3_090)``."""
-        return self.name if self.name == self.item_id else f"{self.name} ({self.item_id})"
+        """Readable name with the unchanged unique SKU."""
+        return f"{self.name} ({self.item_id})"
 
 
 def fallback_product(item_id: str) -> Product:
-    """Product entry for an item that is not in the catalog."""
-    return Product(item_id=item_id, name=item_id)
+    """Fallback for SKUs absent from the generated catalogue."""
+    return Product(
+        item_id=item_id,
+        name="Fresh Grocery Product",
+        department="Fresh & General Grocery",
+        unit="unit",
+        perishable=False,
+        profile_note="Representative fallback label for an anonymised M5 SKU.",
+    )
 
 
 def load_catalog(path: Path) -> dict[str, Product]:
-    """Load the catalog CSV keyed by item id (empty dict if the file is missing)."""
+    """Load the full product catalogue keyed by the original M5 item ID."""
     if not path.exists():
         return {}
     df = pd.read_csv(path, dtype={"item_id": str}).fillna("")
-    return {
-        row["item_id"]: Product(
-            item_id=row["item_id"],
-            name=row["product_name"] or row["item_id"],
+    catalog: dict[str, Product] = {}
+    for _, row in df.iterrows():
+        item_id = str(row["item_id"]).strip()
+        if not item_id:
+            continue
+        catalog[item_id] = Product(
+            item_id=item_id,
+            name=row["product_name"] or fallback_product(item_id).name,
             department=row.get("department") or "Unknown",
             unit=row.get("unit") or "unit",
             perishable=str(row.get("perishable", "")).lower() == "true",
             profile_note=row.get("profile_note", ""),
         )
-        for _, row in df.iterrows()
-    }
+    return catalog
