@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -59,6 +60,24 @@ class SalesDataset:
     def last_date(self) -> pd.Timestamp:
         """Last date with observed sales (the forecast origin)."""
         return pd.Timestamp(self.sales["date"].max())
+
+
+def shift_dataset_dates(dataset: SalesDataset, target_end_date: date | None) -> SalesDataset:
+    """Shift only dataset dates so the last observed M5 date reaches an anchor."""
+    if target_end_date is None:
+        return dataset
+    offset = pd.Timestamp(target_end_date) - dataset.last_date
+
+    def shifted(frame: pd.DataFrame | None) -> pd.DataFrame | None:
+        if frame is None:
+            return None
+        out = frame.copy()
+        out["date"] = pd.to_datetime(out["date"]) + offset
+        return out
+
+    return replace(dataset, sales=shifted(dataset.sales),
+                   future_calendar=shifted(dataset.future_calendar),
+                   future_actuals=shifted(dataset.future_actuals))
 
 
 class SalesDataSource(ABC):

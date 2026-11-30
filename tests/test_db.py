@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from sqlalchemy import inspect, text
 
-from src.data.ingestion import ProcessedParquetSource
+from src.data.ingestion import ProcessedParquetSource, shift_dataset_dates
 from src.data.repository import InMemoryRepository, Repository
 from src.db.engine import get_engine
 from src.db.loader import init_db, load_from_processed_seed, price_spells, read_meta
@@ -51,13 +51,17 @@ def test_price_spells_compress_constant_runs() -> None:
 
 def test_init_db_is_idempotent_and_rebuild_keeps_runs(settings, synthetic_dataset,
                                                       pipeline_result_factory) -> None:
-    engine = get_engine(settings.database.url)
-    first = init_db(settings, engine=engine, dataset=synthetic_dataset)
+    # This test isolates idempotency from the production date-anchor migration.
+    test_settings = settings.model_copy(update={
+        "data": settings.data.model_copy(update={"m5_date_anchor": None})
+    })
+    engine = get_engine(test_settings.database.url)
+    first = init_db(test_settings, engine=engine, dataset=synthetic_dataset)
     assert not first.skipped and first.items == 4
     RunStore(engine).save(pipeline_result_factory())
-    again = init_db(settings, engine=engine, dataset=synthetic_dataset)
+    again = init_db(test_settings, engine=engine, dataset=synthetic_dataset)
     assert again.skipped and again.source == "synthetic"
-    rebuilt = init_db(settings, engine=engine, dataset=synthetic_dataset, rebuild=True)
+    rebuilt = init_db(test_settings, engine=engine, dataset=synthetic_dataset, rebuild=True)
     assert not rebuilt.skipped
     assert len(RunStore(engine).list()) == 1
 
@@ -103,7 +107,7 @@ def test_update_inventory(sqlite_repository) -> None:
 @pytest.mark.skipif(not (ROOT / "data" / "processed" / "sales_subset.parquet").exists(),
                     reason="processed M5 subset not available")
 def test_demo_items_identical_to_parquet(tmp_path) -> None:
-    """Regression gate: SQLite serves the 12 demo items exactly like the parquet subset."""
+    """Regression gate: SQLite preserves the M5 subset after date shifting."""
     settings = make_test_settings(tmp_path)
     settings = settings.model_copy(update={"data": settings.data.model_copy(update={
         "processed_dir": ROOT / "data" / "processed", "simulated_dir": ROOT / "data" / "simulated"
@@ -112,8 +116,11 @@ def test_demo_items_identical_to_parquet(tmp_path) -> None:
     load_from_processed_seed(engine, settings)
     db = SQLiteRepository(settings, engine)
     cfg = settings.data
-    mem = InMemoryRepository(settings, ProcessedParquetSource(cfg.sales_path,
-                                                              cfg.future_calendar_path).load())
+    dataset = shift_dataset_dates(
+        ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path).load(),
+        cfg.m5_date_anchor,
+    )
+    mem = InMemoryRepository(settings, dataset)
     assert db.item_ids == mem.item_ids
     for item in mem.item_ids:
         pd.testing.assert_frame_equal(db.item_sales(item), mem.item_sales(item))

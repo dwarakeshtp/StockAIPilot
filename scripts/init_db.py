@@ -1,7 +1,7 @@
 """Create and populate the StockPilot SQLite database.
 
 Usage:
-    python scripts/init_db.py                      # raw M5 CSVs if present, else the 12-item seed
+    python scripts/init_db.py                      # configured source (M5 seed with shifted dates)
     python scripts/init_db.py --source raw         # whole CA_1 FOODS category (~1,400 items)
     python scripts/init_db.py --source processed   # committed 12-item seed only
     python scripts/init_db.py --rebuild            # reload data (runs/decisions/jobs are kept)

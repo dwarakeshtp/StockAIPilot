@@ -28,7 +28,8 @@ def _clean_pairs(actual: Sequence[float], predicted: Sequence[float]) -> tuple[n
     p = np.asarray(predicted, dtype=float)
     if a.shape != p.shape:
         raise ValueError(f"Shape mismatch: actual {a.shape} vs predicted {p.shape}")
-    mask = ~(np.isnan(a) | np.isnan(p))
+    # Metrics must not become infinite when a model emits a non-finite value.
+    mask = np.isfinite(a) & np.isfinite(p)
     return a[mask], p[mask]
 
 

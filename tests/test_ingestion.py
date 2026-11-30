@@ -13,6 +13,7 @@ from src.data.ingestion import (
     ingest_sales,
     save_dataset,
     select_items,
+    shift_dataset_dates,
     validate_sales_schema,
 )
 from src.data.repository import DataRepository
@@ -44,6 +45,19 @@ def test_save_and_load_roundtrip(settings: Settings, synthetic_dataset: SalesDat
 def test_ingest_falls_back_to_synthetic(settings: Settings) -> None:
     dataset = ingest_sales(settings)
     assert dataset.source == "synthetic"
+
+
+def test_shift_dataset_dates_preserves_m5_values(synthetic_dataset: SalesDataset) -> None:
+    shifted = shift_dataset_dates(synthetic_dataset, pd.Timestamp("2026-11-30").date())
+
+    assert shifted.last_date == pd.Timestamp("2026-11-30")
+    pd.testing.assert_frame_equal(
+        shifted.sales.drop(columns="date"), synthetic_dataset.sales.drop(columns="date")
+    )
+    pd.testing.assert_frame_equal(
+        shifted.future_calendar.drop(columns="date"),
+        synthetic_dataset.future_calendar.drop(columns="date"),
+    )
 
 
 def test_ingest_raises_without_fallback(settings: Settings) -> None:
