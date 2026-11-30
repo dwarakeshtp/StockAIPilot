@@ -35,66 +35,25 @@ so a store planner only has to make the final call.**
 
 ## 🔄 Code flow
 
+> **Sales in → a reviewed reorder plan out.** Four AI agents pass the baton; a human makes the final call.
+
 ```mermaid
-%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 40, "rankSpacing": 50}} }%%
-flowchart TB
-    M5[/"📂 M5 sales CSV"/] -->|"① init_db"| DB
+flowchart LR
+    A["📊<br/>Sales"] --> B["🧹<br/>Clean"] --> C["📈<br/>Forecast"] --> D["🛡️<br/>Risk"] --> E["📦<br/>Order"] --> F{"🧐<br/>Critic"}
+    F -. "not convinced? try again" .-> C
+    F --> G(["👤<br/>You decide"])
 
-    subgraph FRONT["🖥️ Front end"]
-        UI["Dashboard<br/><sub>Streamlit · :8501</sub>"]
-    end
-
-    subgraph BACK["⚡ Back end"]
-        API["API<br/><sub>FastAPI · :8000</sub>"]
-    end
-
-    subgraph WF["④ 🧠 LangGraph workflow · per product · parallel for 4+"]
-        direction LR
-        D["🧹 Clean &<br/>features"] --> F["📈 Forecast"] --> R["🛡️ Risk"] --> I["📦 Inventory"] --> C{"🧐 Critic"}
-        C -. "revise once" .-> F
-    end
-
-    subgraph STORE["🗄️ Storage"]
-        direction LR
-        DB[("SQLite<br/><sub>sales · runs · decisions</sub>")]
-        TR[["📝 outputs/traces/"]]
-    end
-
-    UI -->|"② POST /jobs"| API
-    API -->|"③"| D
-    C -->|"⑤ save"| DB
-    C -->|"⑤ trace"| TR
-    DB -->|"results"| UI
-    UI --> P(["👤 Planner<br/><sub>approve · modify · reject</sub>"])
-    P -->|"⑥"| PO[/"🧾 Purchase-order draft"/]
-
-    classDef data   fill:#F3F4F6,stroke:#6B7280,color:#111827
-    classDef ui     fill:#F3E8FF,stroke:#7C3AED,color:#1E1B4B
-    classDef agent  fill:#EAF1FF,stroke:#286FF0,color:#0D1B2D
-    classDef critic fill:#FFF4E5,stroke:#D97706,color:#0D1B2D
-    classDef store  fill:#ECFEFF,stroke:#0891B2,color:#083344
-    classDef human  fill:#E6F7F2,stroke:#0B9B78,color:#0D1B2D
-    class M5,PO data
-    class UI,API ui
-    class D,F,R,I agent
-    class C critic
-    class DB,TR store
-    class P human
-
-    style FRONT fill:transparent,stroke:#7C3AED,stroke-dasharray:4 3
-    style BACK  fill:transparent,stroke:#7C3AED,stroke-dasharray:4 3
-    style WF    fill:#F8FAFF,stroke:#286FF0,stroke-width:2px
-    style STORE fill:transparent,stroke:#0891B2,stroke-dasharray:4 3
+    classDef step fill:#EAF1FF,stroke:#286FF0,color:#0D1B2D,stroke-width:2px
+    classDef check fill:#FFF4E5,stroke:#D97706,color:#0D1B2D,stroke-width:2px
+    classDef human fill:#E6F7F2,stroke:#0B9B78,color:#0D1B2D,stroke-width:2px
+    class A,B,C,D,E step
+    class F check
+    class G human
 ```
 
-| # | Stage | What happens |
-|:-:|-------|--------------|
-| ① | 📂 **Load** | On first start, M5 sales are loaded into SQLite (`init_db`). |
-| ② | ▶️ **Run** | *Run all* calls `POST /jobs`; each product runs through the workflow (in parallel for 4+ products). |
-| ③ | 🧹 **Prepare** | Sales are cleaned (gaps filled, likely stockouts masked); calendar and price features are added. |
-| ④ | 🤖 **Agents** | Forecast → Risk → Inventory → Critic, with at most **one** revision loop. |
-| ⑤ | 💾 **Save** | The result and a step-by-step trace go to SQLite and `outputs/traces/`. |
-| ⑥ | ✅ **Decide** | The planner approves, modifies or rejects; approved quantities flow into the purchase-order draft. |
+**In plain words:** clean the sales history → predict demand → size the safety buffer → work out
+how much to order → a critic double-checks (and sends it back once if needed) → you approve,
+tweak or reject.
 
 ## 🧰 Prerequisites
 
