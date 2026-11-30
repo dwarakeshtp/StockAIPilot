@@ -9,7 +9,7 @@ import streamlit as st
 
 from dashboard.components.cards import narrative_card, reason_card
 from dashboard.components.charts import anomaly_figure, components_figure, confidence_gauge
-from dashboard.components.state import get_history, get_product, require_result
+from dashboard.components.state import get_history, selected_result
 
 st.markdown("""
 <style>
@@ -31,18 +31,12 @@ div[data-testid="stPlotlyChart"],div[data-testid="stDataFrame"]{background:#fff;
 </style>
 """, unsafe_allow_html=True)
 
-result = require_result()
+result = selected_result()
 if result is None:
     st.stop()
 
 risk = result.risk
-product = get_product(result.item_id)
-st.markdown(f"""
-<div class="ra-product">
-  <div class="ra-product-icon">📦</div>
-  <div><div class="ra-small">CURRENT PRODUCT</div><div class="ra-name">{html.escape(product.name)}</div>
-  <div class="ra-meta">{html.escape(product.department)} · sold per {html.escape(product.unit)} · {html.escape(product.item_id)}</div></div>
-</div>
+st.markdown("""
 <div class="ra-hero"><div>
   <div class="ra-eyebrow">Risk intelligence / Decision support</div>
   <div class="ra-title">Risk analysis</div>
@@ -50,15 +44,20 @@ st.markdown(f"""
 </div><div class="ra-pill">● Risk assessment ready</div></div>
 """, unsafe_allow_html=True)
 
+NEUTRAL,INK="#94a3b8","#101b30"
+RISK_TONES={"LOW":"#159b62","MEDIUM":"#c57b13","HIGH":"#dc454f"}
+risk_tone=RISK_TONES.get(risk.risk_level.value,"#94a3b8")
+conf_tone="#159b62" if risk.confidence_score>=70 else "#c57b13" if risk.confidence_score>=45 else "#dc454f"
 k1,k2,k3,k4=st.columns(4,gap="medium")
-for col,label,value,helper in [
-    (k1,"CONFIDENCE SCORE",f"{risk.confidence_score:.0f}/100","Forecast reliability"),
-    (k2,"RISK LEVEL",risk.risk_level.value.title(),"Overall demand risk"),
-    (k3,"SAFETY-STOCK FACTOR",f"×{risk.uncertainty_multiplier:.2f}","Uncertainty adjustment"),
-    (k4,"RECENT ANOMALIES",str(risk.recent_anomaly_count),"Detected in last 14 days"),
+for col,label,value,helper,tone in [
+    (k1,"CONFIDENCE SCORE",f"{risk.confidence_score:.0f}/100","How far to trust the forecast",conf_tone),
+    (k2,"RISK LEVEL",risk.risk_level.value.title(),"Overall demand risk",risk_tone),
+    (k3,"SAFETY-STOCK FACTOR",f"×{risk.uncertainty_multiplier:.2f}","Extra buffer for uncertainty","#94a3b8"),
+    (k4,"RECENT ANOMALIES",str(risk.recent_anomaly_count),"Unusual days in the last 14",
+     "#dc454f" if risk.recent_anomaly_count else "#159b62"),
 ]:
     with col:
-        st.markdown(f'<div class="ra-kpi"><div class="ra-kpi-label">{label}</div><div class="ra-kpi-value">{value}</div><div class="ra-kpi-help">{helper}</div></div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="ra-kpi" style="border-top:3px solid {tone}"><div class="ra-kpi-label">{label}</div><div class="ra-kpi-value" style="color:{tone if tone != NEUTRAL else INK}">{value}</div><div class="ra-kpi-help">{helper}</div></div>',unsafe_allow_html=True)
 
 st.markdown("")
 left,right=st.columns([1,1.2],gap="medium")

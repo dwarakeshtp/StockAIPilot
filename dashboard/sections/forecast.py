@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import html
-
 import pandas as pd
 import streamlit as st
 
@@ -23,10 +21,12 @@ def steps_list(model_name: str, revision_note: str, horizon: int) -> list[tuple[
     ]
 
 
-def _metric_card(label: str, value: str, helper: str, accent: str) -> None:
+def _metric_card(label: str, value: str, helper: str, accent: str, icon: str) -> None:
+    """KPI card; ``accent`` is a status colour (grey when the value has no good/bad reading)."""
     st.markdown(
-        f'<div class="fc-kpi"><div class="fc-kpi-top"><span class="fc-kpi-label">{label}</span>'
-        f'<span class="fc-kpi-dot" style="background:{accent}"></span></div>'
+        f'<div class="fc-kpi" style="border-top:3px solid {accent}"><div class="fc-kpi-top">'
+        f'<span class="fc-kpi-label">{label}</span>'
+        f'<span class="fc-kpi-icon" style="color:{accent}">{icon}</span></div>'
         f'<div class="fc-kpi-value">{value}</div><div class="fc-kpi-helper">{helper}</div></div>',
         unsafe_allow_html=True,
     )
@@ -48,7 +48,7 @@ st.markdown("""
 .fc-live{white-space:nowrap;border:1px solid #bfe9d2;color:#087a4b;background:#ecfaf2;padding:.4rem .7rem;border-radius:999px;font-size:.72rem;font-weight:800}
 .fc-kpi{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:.85rem .95rem;min-height:116px;height:100%;box-shadow:0 3px 12px rgba(18,40,75,.045)}
 .fc-kpi-top{display:flex;align-items:center;justify-content:space-between;gap:.4rem}.fc-kpi-label{color:#64748b;font-size:.74rem;font-weight:750}
-.fc-kpi-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}.fc-kpi-value{color:#101b30;font-size:1.35rem;font-weight:900;letter-spacing:-.025em;margin-top:.62rem;line-height:1.2}
+.fc-kpi-icon{font-size:14px;font-weight:900;flex-shrink:0}.fc-kpi-value{color:#101b30;font-size:1.35rem;font-weight:900;letter-spacing:-.025em;margin-top:.62rem;line-height:1.2}
 .fc-kpi-helper{color:#8491a3;font-size:.68rem;font-weight:600;margin-top:.35rem}
 .fc-section-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;margin:.35rem 0 .35rem}
 .fc-section-title{color:#142238;font-size:1rem;font-weight:850;letter-spacing:-.015em}.fc-section-note{color:#8491a3;font-size:.72rem;font-weight:600}
@@ -69,16 +69,6 @@ if result is None:
 product = get_product(result.item_id)
 fc = result.forecast
 history = get_history(result.item_id)
-product_type = "Perishable" if product.perishable else "Non-perishable"
-st.markdown(
-    f'<div class="fc-product-card"><div class="fc-product-icon">▦</div><div class="fc-product-content">'
-    f'<div class="fc-product-label">CURRENT PRODUCT</div><div class="fc-product-name">{html.escape(product.name)}</div>'
-    f'<div class="fc-product-meta"><span>{html.escape(product.department)}</span><span>Sold per {html.escape(product.unit)}</span>'
-    f'<span>{html.escape(product.item_id)}</span><span>{product_type}</span></div>'
-    f'<div class="fc-product-profile">{html.escape(product.profile_note or "Product profile information unavailable")}</div></div></div>',
-    unsafe_allow_html=True,
-)
-
 model_name = str(fc.model_used).replace("_", " ").title()
 revision_note = (
     f"Adjusted after Critic review · {str(fc.revision_applied).replace('_', ' ').title()}"
@@ -91,17 +81,22 @@ st.markdown(
     f'<div class="fc-heading">Demand forecast</div><div class="fc-description">Understand expected demand, compare model accuracy and explore the next {fc.horizon} days.</div>'
     f'</div><div class="fc-live">● Forecast ready</div></div>', unsafe_allow_html=True,
 )
+NEUTRAL, GOOD, FAIR, POOR = "#94a3b8", "#159b62", "#c57b13", "#dc454f"
+wape = fc.selected_metrics.wape
+wape_tone = NEUTRAL if wape is None else GOOD if wape <= 0.3 else FAIR if wape <= 0.6 else POOR
+skill = fc.skill_vs_naive
+skill_tone = NEUTRAL if skill is None else GOOD if skill > 0.05 else FAIR if skill >= 0 else POOR
 k1,k2,k3,k4,k5=st.columns(5,gap="medium")
 with k1:
-    _metric_card("SELECTED MODEL",model_name,revision_note,"#286ff0")
+    _metric_card("SELECTED MODEL",model_name,revision_note,NEUTRAL,"◈")
 with k2:
-    _metric_card(f"{fc.horizon}-DAY DEMAND",f"{fc.total_forecast:,.0f}","Total predicted units","#159b62")
+    _metric_card(f"{fc.horizon}-DAY DEMAND",f"{fc.total_forecast:,.0f} units",f"About {fc.mean_daily_demand:,.1f} per day",NEUTRAL,"▤")
 with k3:
-    _metric_card("BACKTEST MAE",f"{fc.selected_metrics.mae:,.2f}","Lower is better","#8550d7")
+    _metric_card("BACKTEST ERROR (WAPE)",pct(wape),f"MAE {fc.selected_metrics.mae:,.2f} units/day · lower is better",wape_tone,"◎")
 with k4:
-    _metric_card("MAPE / WAPE",f"{pct(fc.selected_metrics.mape)} / {pct(fc.selected_metrics.wape)}","Percentage forecast error","#c57b13")
+    _metric_card("MODEL AGREEMENT",pct(fc.model_agreement_pct),"ARIMA vs Prophet 7-day totals",GOOD if fc.model_agreement_pct>=0.65 else FAIR,"⇄")
 with k5:
-    _metric_card("SKILL VS NAIVE",pct(fc.skill_vs_naive),"Improvement over seasonal-naive baseline","#159b62")
+    _metric_card("SKILL VS BASELINE",pct(skill),"Better than \"same as last week\"" if (skill or 0)>=0 else "Worse than \"same as last week\"",skill_tone,"↗")
 
 st.markdown("")
 chart_left,chart_right=st.columns([5,1.65],gap="medium")
@@ -116,7 +111,12 @@ with st.container(border=True):
     with control_right:
         show_actuals=st.toggle("Overlay hold-out actuals",value=False,help="Show observed sales after the forecast origin for evaluation only.",key="forecast_show_actuals")
     actuals=get_future_actuals(result.item_id) if show_actuals else None
-    st.plotly_chart(forecast_figure(history,result,show_models=tuple(show or []),actuals=actuals),use_container_width=True,config={"displayModeBar":False,"responsive":True})
+    outlook = forecast_figure(history,result,show_models=tuple(show or []),actuals=actuals)
+    # Open on the last 8 weeks plus the forecast so the forecast is readable; double-click shows all.
+    first_day = pd.Timestamp(fc.forecast[0].date)
+    outlook.update_xaxes(range=[first_day - pd.Timedelta(days=56), pd.Timestamp(fc.forecast[-1].date) + pd.Timedelta(days=1)])
+    st.plotly_chart(outlook,use_container_width=True,config={"displayModeBar":False,"responsive":True})
+    st.caption("Showing the last 8 weeks and the forecast · double-click the chart to see the full history.")
 
 st.markdown("")
 left,right=st.columns([1.08,1],gap="medium")
@@ -126,8 +126,10 @@ with left:
     st.caption(f"Validation setup · ARIMA order {fc.arima_order} · Model agreement {pct(fc.model_agreement_pct)}")
 with right:
     st.markdown('<div class="fc-section-head"><div class="fc-section-title">Model scorecard</div><div class="fc-section-note">Lower error = better fit</div></div>',unsafe_allow_html=True)
-    metrics=pd.DataFrame([{"model":m.replace("_"," ").title(),**v.model_dump()} for m,v in fc.metrics_by_model.items()]).set_index("model")
-    st.dataframe(metrics.style.format({"mae":"{:.2f}","rmse":"{:.2f}","mape":"{:.1%}","wape":"{:.1%}","n":"{:.0f}"},na_rep="—").highlight_min(subset=["mae","rmse"],color="#d9f3e5"),use_container_width=True)
+    names={"arima":"ARIMA","prophet":"Prophet","ensemble":"Ensemble","seasonal_naive":"Same as last week"}
+    metrics=(pd.DataFrame([{"Model":("✦ " if m==fc.model_used else "")+names.get(m,m),**v.model_dump()} for m,v in fc.metrics_by_model.items()])
+             .set_index("Model").rename(columns={"mae":"MAE","rmse":"RMSE","mape":"MAPE","wape":"WAPE","n":"Days"}))
+    st.dataframe(metrics.style.format({"MAE":"{:.2f}","RMSE":"{:.2f}","MAPE":"{:.1%}","WAPE":"{:.1%}","Days":"{:.0f}"},na_rep="—").highlight_min(subset=["MAE","RMSE","WAPE"],color="#d9f3e5"),use_container_width=True)
     st.markdown(f'<div class="fc-insight"><strong>Model selection</strong><br>{model_name} is the current forecast model. {revision_note}. The selected model achieved {fc.selected_metrics.mae:,.2f} MAE on the validation folds.</div>',unsafe_allow_html=True)
 
 st.markdown("")

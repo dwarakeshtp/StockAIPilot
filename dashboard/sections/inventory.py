@@ -94,22 +94,6 @@ safe_unit = html.escape(product.unit)
 safe_profile = html.escape(product.profile_note or "Product profile information unavailable")
 
 st.markdown(
-    f"""
-    <div class="ip-hero">
-      <div class="ip-icon">📦</div>
-      <div>
-        <div class="ip-eyebrow">CURRENT PRODUCT · INVENTORY WORKSPACE</div>
-        <div class="ip-name">{safe_name}</div>
-        <div class="ip-meta"><span>{safe_department}</span><span>Sold per {safe_unit}</span>
-          <span>{safe_id}</span></div>
-        <div class="ip-profile">{safe_profile}</div>
-      </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown(
     '<div class="ip-title">Inventory planning</div>'
     '<div class="ip-sub">Replenishment recommendation, projected stock and planning assumptions</div>',
     unsafe_allow_html=True,

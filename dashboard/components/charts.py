@@ -147,14 +147,24 @@ def confidence_gauge(score: float) -> go.Figure:
     return fig
 
 
+COMPONENT_LABELS = {"accuracy": "Backtest accuracy", "precision": "Interval precision",
+                    "agreement": "Model agreement", "data_quality": "Data quality"}
+
+
 def components_figure(components: dict[str, float]) -> go.Figure:
-    """Horizontal bar chart of confidence components."""
-    fig = go.Figure(go.Bar(x=list(components.values()), y=list(components.keys()),
-                           orientation="h", marker_color="#0071CE",
-                           text=[f"{v:.2f}" for v in components.values()],
-                           textposition="auto"))
-    fig.update_layout(title="Confidence components (0-1)", xaxis={"range": [0, 1]}, height=230,
-                      margin={"l": 10, "r": 10, "t": 40, "b": 10})
+    """Confidence components (0-1) as bars coloured green / amber / red by strength."""
+    items = sorted(components.items(), key=lambda kv: kv[1])
+    labels = [COMPONENT_LABELS.get(k, k.replace("_", " ").title()) for k, _ in items]
+    values = [v for _, v in items]
+    colors = ["#159b62" if v >= 0.7 else "#c57b13" if v >= 0.45 else "#dc454f" for v in values]
+    fig = go.Figure(go.Bar(x=values, y=labels, orientation="h", marker_color=colors,
+                           text=[f"{v:.0%}" for v in values], textposition="outside",
+                           cliponaxis=False, hovertemplate="%{y}: %{x:.0%}<extra></extra>"))
+    fig.update_layout(title="What drives the confidence score", height=240,
+                      xaxis={"range": [0, 1.12], "tickformat": ".0%", "showgrid": True,
+                             "gridcolor": "#eef2f7"},
+                      yaxis={"automargin": True}, plot_bgcolor="rgba(0,0,0,0)",
+                      paper_bgcolor="rgba(0,0,0,0)", margin={"l": 10, "r": 30, "t": 40, "b": 10})
     return fig
 
 
