@@ -11,7 +11,7 @@ It is built like a small production system with three tiers:
   whole CA_1 FOODS category (1,437 items, 2.79M daily rows). Agents read through a
   repository, never from files.
 * **API layer:** a **FastAPI** backend exposes data, forecasting, inventory,
-  agent-workflow, background-job, decision and evaluation endpoints.
+  agent-workflow, background-job, decision, evaluation and Planner Copilot endpoints.
 * **Presentation:** a **Streamlit** dashboard that talks to the API over HTTP.
 
 ```
@@ -22,10 +22,10 @@ Ingestion -> Cleaning -> Feature Engineering -> Forecast Agent -> Risk & Uncerta
 
 | Agent | Responsibility | Core technique |
 |---|---|---|
-| Forecast Agent | Train ARIMA, Prophet and a seasonal-naive baseline; backtest; choose a model; 7-day forecast with 80% interval | statsmodels SARIMAX, Prophet, rolling-origin backtest (MAE / RMSE / MAPE / WAPE) |
+| Forecast Agent | Train ARIMA, Prophet and a seasonal-naive baseline; backtest; choose a model; 7-day forecast with 80% interval; declines a Critic revision that would backtest worse | statsmodels SARIMAX, Prophet, rolling-origin backtest (MAE / RMSE / MAPE / WAPE) |
 | Risk & Uncertainty Agent | Confidence score 0-100, anomaly / spike / drop detection, risk level | Weighted accuracy + interval precision + model agreement + data quality |
 | Inventory Planning Agent | Safety stock, reorder point, order quantity, stockout probability, stock projection | Normal-approximation SS with lead-time variance, order-up-to policy, pack / MOQ rounding |
-| Critic Agent | 14 validation rules, verdict, revision request, grounded business explanation | Rule engine + LLM explanation with numeric grounding check and template fallback |
+| Critic Agent | 14 validation rules, verdict, revision request, grounded business explanation | Rule engine + LLM explanation checked for grounded numbers and the right action / quantity, with template fallback |
 
 Every agent returns a **pydantic** model. Every step is written to a **JSON trace**, and the
 LLM is optional: with no API key the system runs fully deterministic and uses template
@@ -37,7 +37,7 @@ Requirements: Python 3.11+ (tested on 3.11 and 3.14).
 
 ```bash
 git clone <this-repo> && cd StockAIPilot
-python -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate   # Windows (Git Bash): source .venv/Scripts/activate
 pip install -r requirements.txt
 
 python scripts/init_db.py --download --source raw   # optional: whole category from raw M5 (~450 MB download)
@@ -113,9 +113,10 @@ COHERE_API_KEY=...                 # optional second provider (fallback)
 
 Both providers are called through OpenAI-compatible endpoints with `langchain-openai`.
 Fallbacks run in order: primary provider, then the secondary provider (if
-`LLM_ENABLE_FALLBACK=true`), then deterministic templates. Any LLM sentence that contains a
-number not present in the agent facts is rejected (grounding check) and replaced by the
-template.
+`LLM_ENABLE_FALLBACK=true`), then deterministic templates. Any LLM text that contains a
+number not present in the agent facts is rejected (grounding check), and the Critic's
+explanation must also state the recommended action and quantity; otherwise the template is
+used. The same checks apply to Planner Copilot answers.
 
 Token usage is kept low: once the Critic's verdict is final, a single call writes the
 explanation and the Forecast, Risk and Inventory narratives together (`llm.narration:
@@ -146,7 +147,8 @@ python scripts/init_db.py                          # create / load the database 
 python scripts/init_db.py --source raw --rebuild   # reload from the raw CSVs (runs and decisions kept)
 python scripts/run_pipeline.py                     # demo items -> pipeline_runs table
 python scripts/run_pipeline.py --items FOODS_3_090 FOODS_3_202
-python scripts/run_evaluation.py                   # hold-out, inventory simulation, scenarios
+python scripts/run_evaluation.py                   # rolling hold-out, inventory simulation + cost, Critic coverage
+python scripts/run_evaluation.py --refresh-holdout # re-run cached rolling hold-out runs after pipeline changes
 pytest                                             # unit, integration, API and dashboard tests
 ruff check src tests scripts dashboard
 ```
@@ -157,6 +159,7 @@ The same workflows over HTTP:
 curl -s -X POST localhost:8000/jobs -H 'content-type: application/json' -d '{"all_demo": true}'
 curl -s localhost:8000/recommendations
 curl -s -X POST localhost:8000/forecasts/FOODS_3_090
+curl -s -X POST localhost:8000/copilot/ask -H 'content-type: application/json'   -d '{"question": "What if lead time is 10 days?", "item_id": "FOODS_3_090"}'
 ```
 
 Rebuild the 12-item parquet seed from raw M5 (optional):
@@ -191,7 +194,7 @@ data/                       raw M5 (gitignored) / db (SQLite, gitignored) / proc
 src/
   config/                   pydantic settings + .env overrides
   db/                       SQLite engine, schema, loader (init_db), SQLiteRepository, run/decision/job stores
-  api/                      FastAPI app, schemas, routers (system, items, runs, jobs, decisions, evaluation)
+  api/                      FastAPI app, schemas, routers (system, items, runs, jobs, decisions, evaluation, copilot)
   services/                 pipeline, job, decision, evaluation and Planner Copilot services used by the API
   data/                     ingestion (M5 / parquet / synthetic), quality, cleaning, features, Repository protocol
   models/                   BaseForecaster, ARIMA, Prophet, seasonal-naive, ensemble
@@ -203,7 +206,7 @@ src/
 dashboard/                  Streamlit app (7 pages; agent workspaces in sections/) + components (api_client, state, charts, formatting, copilot)
 scripts/                    init_db / dev.sh / download / build subset / run pipeline / run evaluation
 tests/                      pytest suite (synthetic data, no network)
-docs/                       architecture, agent design, dataset, roadmap, evaluation, demo script
+docs/                       architecture, API, agent design, dataset, roadmap, evaluation, final report, demo script
 notebooks/                  EDA and forecasting experiments
 outputs/                    traces, logs, evaluation (generated)
 ```
