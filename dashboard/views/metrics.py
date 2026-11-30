@@ -9,48 +9,70 @@ from dashboard.components.state import api, get_product, results
 
 st.markdown("""
 <style>
+[data-testid="stMainBlockContainer"]{max-width:100%!important;padding:1.25rem 1.4rem 1.7rem!important}
+@media (max-width:850px){[data-testid="stMainBlockContainer"]{padding:1rem .9rem 1.5rem!important}}
 
-/* ===== Insights: Streamlit Deploy toolbar overlap fix ===== */
+/* Hero banner */
+.sp-insights-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:18px;
+ padding:24px 28px;margin:0 0 6px;border-radius:18px;
+ background:radial-gradient(circle at 85% 15%,rgba(133,80,215,.38),transparent 45%),
+            linear-gradient(120deg,#0d1b2d 0%,#1b2f58 55%,#5b4bd6 135%);
+ box-shadow:0 10px 30px rgba(13,27,45,.18)}
+.sp-insights-hero::after{content:"";position:absolute;right:-70px;bottom:-100px;width:280px;height:280px;border-radius:50%;
+ background:rgba(255,255,255,.05)}
+.sp-insights-eyebrow{color:#c4b5fd;font-size:.68rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
+.sp-insights-title{color:#fff;font-size:1.85rem;line-height:1.1;font-weight:900;letter-spacing:-.04em;margin-top:5px}
+.sp-insights-sub{color:#c9d3e3;font-size:.84rem;margin-top:7px}
+.sp-insights-tag{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:99px;
+ background:rgba(255,255,255,.1);border:1px solid rgba(196,181,253,.45);color:#e9e3ff;font-size:.72rem;font-weight:800;white-space:nowrap}
+.sp-insights-tag b{width:8px;height:8px;border-radius:50%;background:#a78bfa;box-shadow:0 0 0 4px rgba(167,139,250,.25)}
 
-[data-testid="stMainBlockContainer"] {
-    max-width: 100% !important;
-    padding: 1.25rem 1.4rem 1.7rem !important;
-}
+/* Section headers */
+.sp-insights-sechead{display:flex;align-items:center;gap:11px;margin:26px 0 11px}
+.sp-insights-secico{width:34px;height:34px;min-width:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+ font-size:1rem;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));
+ box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 35%,transparent)}
+.sp-insights-section{color:#111c31;font-size:1.05rem;font-weight:850;letter-spacing:-.02em}
+.sp-insights-help{color:#64748b;font-size:.74rem;margin-top:1px}
 
-@media (max-width: 850px) {
-    [data-testid="stMainBlockContainer"] {
-        padding: 1rem .9rem 1.5rem !important;
-    }
-}
-
-.sp-insights-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:7px 0 12px;margin:0 0 12px;min-height:86px;border-bottom:1px solid #e2e8f0}
-.sp-insights-eyebrow{display:block;overflow:visible;color:#2874f0;font-size:.66rem;line-height:1.45;font-weight:850;letter-spacing:.13em;text-transform:uppercase;margin:0 0 5px;padding-top:2px}
-.sp-insights-title{color:#142238;font-size:1.65rem;line-height:1.1;font-weight:900;letter-spacing:-.04em}
-.sp-insights-sub{color:#64748b;font-size:.8rem;margin-top:5px}
-.sp-insights-tag{padding:6px 10px;border-radius:99px;background:#eff6ff;border:1px solid #dbeafe;color:#285b9a;font-size:.68rem;font-weight:800;white-space:nowrap}
-.sp-insights-section{color:#17263d;font-size:1.02rem;font-weight:900;margin:18px 0 3px;letter-spacing:-.01em}
-.sp-insights-help{color:#5f7188;font-size:.74rem;margin-bottom:9px}
-.sp-insights-card{height:100%;padding:10px 11px;border:1px solid #e4eaf1;border-radius:12px;background:#fff;box-shadow:0 2px 8px rgba(18,40,75,.025)}
-.sp-insights-cardhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sp-insights-icon{width:29px;height:29px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--soft,#f0f4f9);color:var(--accent,#2874f0);font-size:.95rem}
-.sp-insights-label{color:#52647a;font-size:.7rem;font-weight:800}
-.sp-insights-value{color:#263b55;font-size:1.18rem;font-weight:850;margin-top:2px}
-.sp-insights-caption{color:#5f7188;font-size:.67rem;margin-top:3px}
-.sp-insights-callout{padding:10px 12px;background:#f0f6ff;border:1px solid #dce8f8;border-radius:10px;color:#456184;font-size:.73rem;line-height:1.45}
-.sp-insights-empty{padding:14px;border:1px dashed #cbd5e1;border-radius:11px;background:#f8fafc;color:#64748b;font-size:.76rem}
-.sp-impact-card{min-height:132px;padding:11px 12px}
-.sp-impact-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 8px;border-radius:8px;font-size:.66rem;font-weight:800}
+/* KPI cards */
+.sp-insights-card{position:relative;height:100%;padding:14px 15px 13px;border:1px solid #e4eaf1;border-top:3px solid var(--accent,#2874f0);
+ border-radius:14px;background:#fff;box-shadow:0 3px 12px rgba(18,40,75,.045);transition:transform .15s,box-shadow .15s}
+.sp-insights-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(18,40,75,.09)}
+.sp-insights-cardhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sp-insights-icon{width:36px;height:36px;min-width:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;
+ color:#fff;font-size:1rem;font-weight:800;
+ background:linear-gradient(135deg,var(--accent,#2874f0),color-mix(in srgb,var(--accent,#2874f0) 55%,#fff));
+ box-shadow:0 4px 12px color-mix(in srgb,var(--accent,#2874f0) 30%,transparent)}
+.sp-insights-label{color:#64748b;font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em}
+.sp-insights-value{color:#111c31;font-size:1.5rem;font-weight:900;letter-spacing:-.03em;margin-top:2px}
+.sp-insights-caption{color:#7b899d;font-size:.68rem;margin-top:3px}
+.sp-insights-callout{padding:12px 14px;background:linear-gradient(120deg,#f0f6ff,#f6f1ff);border:1px solid #dce8f8;
+ border-left:4px solid #286ff0;border-radius:12px;color:#456184;font-size:.75rem;line-height:1.5}
+.sp-insights-empty{padding:16px;border:1px dashed #cbd5e1;border-radius:12px;background:#f8fafc;color:#64748b;font-size:.76rem}
+.sp-impact-card{min-height:150px}
+.sp-impact-chip{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:5px 9px;border-radius:99px;font-size:.67rem;font-weight:800}
 .sp-impact-chip span{font-weight:650}
-.sp-insights-table-note{font-size:.67rem;color:#718096;margin-top:5px}
-@media(max-width:850px){.sp-insights-hero{align-items:flex-start;flex-direction:column}.sp-insights-title{font-size:1.38rem}}
+.sp-insights-table-note{display:flex;gap:14px;font-size:.68rem;color:#718096;margin-top:8px}
+.sp-insights-sub-title{font-size:.86rem;font-weight:850;color:#17263d;margin:16px 0 2px}
+.sp-insights-sub-help{font-size:.7rem;color:#64748b;margin-bottom:8px}
+.sp-insights-panel-title{display:flex;align-items:center;gap:8px;font-size:.82rem;font-weight:850;color:#17263d;margin-bottom:4px}
+.sp-insights-panel-title i{width:8px;height:8px;border-radius:50%;background:var(--accent,#286ff0);font-style:normal}
+.sp-insights-snapshot{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 12px;border-radius:99px;
+ background:#fff;border:1px solid #e4eaf1;color:#52647a;font-size:.7rem;font-weight:650}
+.sp-insights-snapshot b{color:#17263d}
+@media(max-width:850px){.sp-insights-hero{align-items:flex-start;flex-direction:column}.sp-insights-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
 
 
-def _section(title: str, help_text: str) -> None:
+def _section(title: str, help_text: str, icon: str = "◉",
+             accent: str = "#286ff0", accent2: str = "#8b5cf6") -> None:
     st.markdown(
+        f'<div class="sp-insights-sechead"><div class="sp-insights-secico" '
+        f'style="--accent:{accent};--accent2:{accent2}">{icon}</div><div>'
         f'<div class="sp-insights-section">{title}</div>'
-        f'<div class="sp-insights-help">{help_text}</div>',
+        f'<div class="sp-insights-help">{help_text}</div></div></div>',
         unsafe_allow_html=True,
     )
 
@@ -59,9 +81,8 @@ def _kpi(col, icon: str, label: str, value: str, note: str,
          accent: str = "#2874f0", soft: str = "#eaf1ff") -> None:
     with col:
         st.markdown(
-            f'<div class="sp-insights-card">'
-            f'<div class="sp-insights-cardhead"><div class="sp-insights-icon" '
-            f'style="--accent:{accent};--soft:{soft}">{icon}</div>'
+            f'<div class="sp-insights-card" style="--accent:{accent}">'
+            f'<div class="sp-insights-cardhead"><div class="sp-insights-icon">{icon}</div>'
             f'<div class="sp-insights-label">{label}</div></div>'
             f'<div class="sp-insights-value">{value}</div>'
             f'<div class="sp-insights-caption">{note}</div></div>',
@@ -100,9 +121,9 @@ def _impact_card(col, icon, title, primary, baseline, delta_text,
     fg, bg, border = palettes[tone]
     with col:
         st.markdown(
-            f'<div class="sp-insights-card sp-impact-card">'
+            f'<div class="sp-insights-card sp-impact-card" style="--accent:{accent}">'
             f'<div class="sp-insights-cardhead">'
-            f'<div class="sp-insights-icon" style="--accent:{accent};--soft:#f0f4f9">{icon}</div>'
+            f'<div class="sp-insights-icon">{icon}</div>'
             f'<div class="sp-insights-label">{title}</div></div>'
             f'<div class="sp-insights-value">{primary}</div>'
             f'<div class="sp-insights-caption">Naive baseline: {baseline}</div>'
@@ -129,12 +150,12 @@ def _impact_chart(field: str, title: str, agentic: dict, naive: dict,
         x=[agentic_value, naive_value],
         orientation="h",
         marker=dict(
-            color=["#25845D", "#A9B8C9"],
-            line=dict(color=["#1F704F", "#94A6BA"], width=0.6),
+            color=["#159B62", "#C3CEDB"],
+            line=dict(width=0),
         ),
         text=[label(agentic_value), label(naive_value)],
         textposition="outside",
-        textfont=dict(size=11, color="#344861"),
+        textfont=dict(size=12, color="#17263d"),
         cliponaxis=False,
         hovertemplate="%{y}<br>%{x:,.2f}<extra></extra>",
     ))
@@ -143,9 +164,9 @@ def _impact_chart(field: str, title: str, agentic: dict, naive: dict,
         margin=dict(l=8, r=58, t=7, b=30),
         bargap=0.48,
         showlegend=False,
-        plot_bgcolor="#FFFFFF",
-        paper_bgcolor="#FFFFFF",
-        font=dict(family="Arial, sans-serif", size=10, color="#52647A"),
+        plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="Inter, Arial, sans-serif", size=10, color="#52647A"),
         xaxis=dict(
             showgrid=True,
             gridcolor="#E9EEF4",
@@ -174,7 +195,7 @@ st.markdown("""
     <div class="sp-insights-title">Insights & Performance</div>
     <div class="sp-insights-sub">Understand forecast quality, inventory impact and AI agent reliability.</div>
   </div>
-  <div class="sp-insights-tag">◉ Evaluation workspace</div>
+  <div class="sp-insights-tag"><b></b>Evaluation workspace</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -205,9 +226,13 @@ frame = pd.DataFrame(rows)
 sim = ev.get("inventory_simulation") if ev else None
 scen = ev.get("scenario_evaluation") if ev else None
 holdout = ev.get("holdout_accuracy") if ev else None
+rolling = ev.get("rolling_holdout") if ev else None
+# Out-of-sample accuracy of the agent-selected model (rolling hold-out), when evaluated.
+# Backtest scores are what the agent used to *pick* the model, so they are optimistic.
+oos = (rolling or {}).get("by_model", {}).get("agent_selected")
 
 product_count = len(all_results)
-avg_selected_wape = (
+avg_selected_wape = oos.get("wape") if oos else (
     frame.loc[frame["selected"], "wape"].mean()
     if not frame.empty and frame["selected"].any() else None
 )
@@ -219,12 +244,14 @@ fill_rate = None
 if sim and "agentic" in sim.get("totals", {}):
     fill_rate = sim["totals"]["agentic"].get("fill_rate")
 
-_section("Executive overview", "A quick read of the latest product runs and available evaluation results.")
+_section("Executive overview", "A quick read of the latest product runs and available evaluation results.",
+         "▦", "#286ff0", "#21d4e8")
 kpis = st.columns(4, gap="small")
 _kpi(kpis[0], "▦", "Products analyzed", f"{product_count:,}", "Latest pipeline results")
 _kpi(kpis[1], "◎", "Selected-model WAPE",
      _fmt(avg_selected_wape, "percent") if avg_selected_wape is not None else "—",
-     "Average across latest runs" if avg_selected_wape is not None else "Run pipeline to calculate",
+     ("Out-of-sample · rolling hold-out" if oos else "Backtest (optimistic)")
+     if avg_selected_wape is not None else "Run pipeline to calculate",
      "#805ad5", "#f1edff")
 _kpi(kpis[2], "◉", "Agentic fill rate",
      _fmt(fill_rate, "percent") if fill_rate is not None else "—",
@@ -237,7 +264,11 @@ _kpi(kpis[3], "✧", "Average confidence",
 
 if ev:
     generated = str(ev.get("generated_at", ""))[:19].replace("T", " ")
-    st.caption(f"Evaluation snapshot · {generated or 'Timestamp not provided'} · Source: {ev.get('data_source', 'not reported')}")
+    st.markdown(
+        f'<div class="sp-insights-snapshot">🗂 Evaluation snapshot <b>{generated or "Timestamp not provided"}</b>'
+        f' · Source <b>{ev.get("data_source", "not reported")}</b></div>',
+        unsafe_allow_html=True,
+    )
 else:
     st.markdown(
         '<div class="sp-insights-callout"><strong>Evaluation snapshot not available.</strong> '
@@ -247,11 +278,19 @@ else:
     )
 
 # Forecast intelligence: compact KPIs and a smaller model scorecard.
-_section("Forecast intelligence", "Model accuracy and forecasting error metrics.")
+_section("Forecast intelligence",
+         "Accuracy on sales the models never saw (rolling hold-out) when evaluated; "
+         "otherwise backtest scores.", "📈", "#805ad5", "#c084fc")
 if not frame.empty:
     metric_cols = ["mae", "rmse", "mape", "wape"]
     selected_rows = frame[frame["selected"]]
-    selected_avg = selected_rows[metric_cols].mean() if not selected_rows.empty else frame[metric_cols].mean()
+    if oos:
+        selected_avg = pd.Series({c: oos.get(c) for c in metric_cols})
+        card_note = "Out-of-sample · lower is better"
+    else:
+        selected_avg = (selected_rows[metric_cols].mean() if not selected_rows.empty
+                        else frame[metric_cols].mean())
+        card_note = "Backtest (optimistic) · lower is better"
     metric_cards = st.columns(4, gap="small")
     metric_info = [
         ("◎", "Average WAPE", "wape", "percent", "#2874f0"),
@@ -262,11 +301,12 @@ if not frame.empty:
     for col, (icon, label, metric, kind, accent) in zip(metric_cards, metric_info, strict=False):
         value = selected_avg.get(metric)
         shown = _fmt(value, kind) if value is not None else "—"
-        _kpi(col, icon, label, shown, "Lower error is better", accent, "#f1f5f9")
+        _kpi(col, icon, label, shown, card_note, accent, "#f1f5f9")
 
     left, right = st.columns([1.4, 1], gap="medium")
     with left:
-        st.markdown("**Model comparison**")
+        st.markdown('<div class="sp-insights-panel-title" style="--accent:#805ad5"><i></i>'
+                    'Backtest scores (used to pick the model)</div>', unsafe_allow_html=True)
         summary = frame.groupby("model")[metric_cols].mean().sort_values("wape")
         st.dataframe(
             summary.style.format(
@@ -276,11 +316,14 @@ if not frame.empty:
             use_container_width=True,
             height=min(240, 76 + 34 * len(summary)),
         )
-        st.caption("Averages across latest available product runs. Lower error is better.")
+        st.caption("In-sample: averages of each product's backtest, which the Forecast Agent "
+                   "used to choose its model, so the chosen model looks best here by "
+                   "construction. Judge accuracy by the out-of-sample results.")
     with right:
-        st.markdown("**Forecast Agent selections**")
+        st.markdown('<div class="sp-insights-panel-title" style="--accent:#286ff0"><i></i>'
+                    'Forecast Agent selections</div>', unsafe_allow_html=True)
         selected_counts = pd.Series([r.forecast.model_used for r in all_results.values()]).value_counts()
-        st.bar_chart(selected_counts, horizontal=True, height=145, color="#7897bd")
+        st.bar_chart(selected_counts, horizontal=True, height=145, color="#286ff0")
         if not selected_counts.empty:
             st.caption(f"Most selected: **{selected_counts.index[0]}**")
 else:
@@ -292,7 +335,8 @@ else:
 
 # Hold-out evaluation remains unchanged in functionality.
 if holdout:
-    _section("Out-of-sample model validation", "Performance on the seven days after the forecast origin, using M5 actuals.")
+    _section("Out-of-sample model validation", "Performance on the seven days after the forecast origin, using M5 actuals.",
+             "◎", "#286ff0", "#8b5cf6")
     holdout_frame = pd.DataFrame(holdout.get("by_model", {})).T
     if not holdout_frame.empty:
         cols = [c for c in ["mae", "rmse", "mape", "wape"] if c in holdout_frame.columns]
@@ -307,7 +351,8 @@ if holdout:
 # Inventory impact: concise decision KPIs plus compact supporting charts.
 _section(
     "Inventory impact",
-    "See the outcome first, then compare the agentic replenishment policy with the naive baseline."
+    "See the outcome first, then compare the agentic replenishment policy with the naive baseline.",
+    "📦", "#0b9877", "#34d399",
 )
 if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
     totals = sim["totals"]
@@ -356,9 +401,8 @@ if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
 
     # Second row: visual comparisons remain available, but are compact and readable.
     st.markdown(
-        '<div style="font-size:.84rem;font-weight:850;color:#263b55;margin:14px 0 7px">'
-        'Policy comparison</div>'
-        '<div style="font-size:.69rem;color:#64748b;margin-bottom:8px">'
+        '<div class="sp-insights-sub-title">Policy comparison</div>'
+        '<div class="sp-insights-sub-help">'
         'Green bars show the agentic policy; slate bars show the naive baseline.</div>',
         unsafe_allow_html=True,
     )
@@ -377,7 +421,7 @@ if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
         col = chart_rows[index // 2][index % 2]
         with col, st.container(border=True):
             st.markdown(
-                f'<div style="font-size:.78rem;font-weight:850;color:#263b55;margin-bottom:2px">{title}</div>',
+                f'<div class="sp-insights-panel-title" style="--accent:#159b62"><i></i>{title}</div>',
                 unsafe_allow_html=True,
             )
             st.plotly_chart(
@@ -397,19 +441,20 @@ else:
     )
 
 # Agent quality and governance.
-_section("Agent reliability & governance", "Measure issue detection and recommendation validation from injected Critic scenarios.")
+_section("Agent reliability & governance", "Measure issue detection and recommendation validation from injected Critic scenarios.",
+         "⚖", "#dc454f", "#f97316")
 if scen:
     scenario_cols = st.columns(5, gap="small")
     scenario_metrics = [
-        ("Detection recall", scen.get("recall"), "Expected issues surfaced"),
-        ("Detection precision", scen.get("precision"), "Flag quality"),
-        ("Verdict match", scen.get("verdict_accuracy"), "Expected verdict agreement"),
-        ("Grounding pass", scen.get("grounding_pass_rate"), "Grounded recommendation checks"),
-        ("Scenarios", scen.get("n_scenarios"), "Injected test scenarios"),
+        ("Detection recall", scen.get("recall"), "Expected issues surfaced", "◎", "#286ff0"),
+        ("Detection precision", scen.get("precision"), "Flag quality", "◈", "#805ad5"),
+        ("Verdict match", scen.get("verdict_accuracy"), "Expected verdict agreement", "⚖", "#0b9877"),
+        ("Grounding pass", scen.get("grounding_pass_rate"), "Grounded recommendation checks", "✓", "#159b62"),
+        ("Scenarios", scen.get("n_scenarios"), "Injected test scenarios", "▦", "#d97706"),
     ]
-    for col, (label, value, note) in zip(scenario_cols, scenario_metrics, strict=False):
+    for col, (label, value, note, icon, accent) in zip(scenario_cols, scenario_metrics, strict=False):
         shown = f"{value:.0%}" if isinstance(value, (int, float)) and label != "Scenarios" else (f"{int(value):,}" if value is not None else "—")
-        _kpi(col, "✓", label, shown, note, "#0b9877", "#e7f7f2")
+        _kpi(col, icon, label, shown, note, accent)
     without_critic = scen.get("recall_without_critic")
     if without_critic is not None:
         st.info(f"Detection recall with the full agentic workflow: {scen['recall']:.1%}; Risk Agent alone: {without_critic:.1%}. Difference: {scen['recall'] - without_critic:+.1%}.")
@@ -422,7 +467,8 @@ else:
     st.markdown('<div class="sp-insights-empty">Critic scenario evaluation is not available. Generate the evaluation snapshot to inspect recall, precision, verdict matching and grounding checks.</div>', unsafe_allow_html=True)
 
 # Product drill-down.
-_section("Product performance explorer", "Inspect forecast quality, risk confidence and inventory recommendation for an individual product.")
+_section("Product performance explorer", "Inspect forecast quality, risk confidence and inventory recommendation for an individual product.",
+         "🔎", "#d97706", "#f59e0b")
 if all_results:
     item_ids = list(all_results.keys())
     labels = {item_id: f"{get_product(item_id).name} ({item_id})" for item_id in item_ids}
