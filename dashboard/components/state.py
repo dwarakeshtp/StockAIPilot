@@ -70,6 +70,20 @@ def demo_items() -> list[str]:
     return st.session_state["demo_items"]
 
 
+def all_items() -> list[str]:
+    """Every item id, demo items first (fetched in pages once per session)."""
+    if "all_items" not in st.session_state:
+        ids: list[str] = []
+        while True:
+            page = api().items(limit=500, offset=len(ids))
+            _remember(page["items"])
+            ids += [r["item_id"] for r in page["items"]]
+            if not page["items"] or len(ids) >= page["total"]:
+                break
+        st.session_state["all_items"] = ids
+    return st.session_state["all_items"]
+
+
 def get_product(item_id: str) -> Product:
     """Display metadata (name, department) for an item code."""
     product = _products().get(item_id)

@@ -7,8 +7,10 @@ import streamlit as st
 
 from dashboard.components.state import (
     MAX_BATCH,
-    api,
+    all_items,
+    demo_items,
     get_product,
+    product_label,
     results,
     run_pipeline,
     selected_item,
@@ -105,29 +107,42 @@ if item_id:
 else:
     st.info("Choose a product from the sidebar controls to begin.")
 
-# Product-count execution control
-total_products = int(api().system_info()["items"])
-batch_limit = min(MAX_BATCH, max(1, total_products))
-# Single-item runs use "Run item" in the sidebar; this control runs a batch.
-run_left, run_note = st.columns([1.25, 2.75], vertical_alignment="bottom")
-with run_left:
-    product_count = st.number_input(
-        "Number of products", min_value=1, max_value=batch_limit,
-        value=min(12, batch_limit), step=1, key="orch_product_count",
-        help=f"Up to {batch_limit} products per run from the dashboard. Use POST /jobs or "
-             "scripts/run_pipeline.py for larger batches.",
-    )
-    if st.button(f"Run pipeline for {int(product_count)} products", type="primary",
-                 use_container_width=True, key="orch_run_product_count"):
-        selected_ids = [row["item_id"] for row in api().items(limit=int(product_count))["items"]]
-        if selected_ids:
-            run_pipeline(selected_ids)
-            st.rerun()
-        else:
-            st.error("No products were returned by the API.")
-with run_note:
-    st.caption(f"{total_products:,} products available · runs Forecast, Risk, Inventory "
-               f"Planning and Critic for each product (max {batch_limit} per run).")
+# Batch execution control: the planner picks exactly which products to run.
+# Single-item runs use "Run item" in the sidebar.
+PICK_KEY = "orch_products"
+options = all_items()
+if PICK_KEY not in st.session_state:
+    st.session_state[PICK_KEY] = demo_items()[:MAX_BATCH]
+
+
+def _set_selection(ids: list[str]) -> None:
+    st.session_state[PICK_KEY] = ids[:MAX_BATCH]
+
+
+picked = st.multiselect(
+    "Products to run",
+    options,
+    key=PICK_KEY,
+    format_func=product_label,
+    max_selections=MAX_BATCH,
+    placeholder="Search by product name or code ...",
+    help=f"Up to {MAX_BATCH} products per run from the dashboard. Use POST /jobs or "
+         "scripts/run_pipeline.py for larger batches.",
+)
+run_col, demo_col, clear_col, note_col = st.columns([1.6, 1, 0.7, 2.7],
+                                                    vertical_alignment="center")
+with run_col:
+    if st.button(f"Run pipeline for {len(picked)} product{'s' if len(picked) != 1 else ''}",
+                 type="primary", use_container_width=True, disabled=not picked,
+                 key="orch_run_products"):
+        run_pipeline(list(picked))
+        st.rerun()
+demo_col.button(f"Demo products ({len(demo_items())})", use_container_width=True,
+                on_click=_set_selection, args=(demo_items(),), key="orch_pick_demo")
+clear_col.button("Clear", use_container_width=True, on_click=_set_selection, args=([],),
+                 key="orch_pick_clear")
+note_col.caption(f"{len(options):,} products available · each runs Forecast, Risk, Inventory "
+                 f"Planning and Critic (max {MAX_BATCH} per run).")
 
 result = selected_result()
 all_results = results()
