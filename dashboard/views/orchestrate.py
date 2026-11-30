@@ -44,15 +44,31 @@ st.markdown("""
 .sp-agent-output { color:#40536d; font-size:.71rem; line-height:1.45; min-height:48px; }
 .sp-agent-foot { border-top:1px solid #edf1f6; margin-top:9px; padding-top:7px; display:flex; justify-content:space-between; gap:5px; color:#718096; font-size:.63rem; }
 .sp-agent-arrow { color:#8aa0ba; text-align:center; font-size:1.15rem; font-weight:900; padding-top:57px; }
-.sp-kpi { background:#fff; border:1px solid #e2e8f0; border-radius:13px; padding:13px 14px; min-height:86px; box-shadow:0 3px 12px rgba(18,40,75,.035); }
-.sp-kpi-label { color:#64748b; font-size:.70rem; font-weight:700; }
-.sp-kpi-value { color:#142238; font-size:1.3rem; font-weight:900; margin-top:5px; }
-.sp-outcome { background:linear-gradient(110deg,#eef5ff,#f5f3ff); border:1px solid #dce7fa; border-radius:13px; padding:13px 15px; color:#293e5c; font-size:.79rem; line-height:1.55; }
-.sp-outcome strong { color:#142238; }
-.sp-trace-row { display:flex; align-items:center; gap:9px; padding:8px 0; border-bottom:1px solid #edf1f6; }
-.sp-trace-node { width:25px; height:25px; display:flex; align-items:center; justify-content:center; border-radius:8px; background:#eaf1ff; color:#2874f0; font-size:.7rem; font-weight:900; }
-.sp-trace-name { color:#23344d; font-size:.74rem; font-weight:750; }
-.sp-trace-meta { color:#718096; font-size:.66rem; margin-left:auto; }
+.sp-kpi { display:flex; gap:12px; align-items:center; background:#fff; border:1px solid #e2e8f0; border-top:3px solid var(--c); border-radius:13px; padding:13px 14px; box-shadow:0 3px 12px rgba(18,40,75,.04); }
+.sp-kpi-icon { width:40px; height:40px; min-width:40px; display:flex; align-items:center; justify-content:center; border-radius:11px; background:var(--soft); color:var(--c); font-size:1.1rem; font-weight:900; }
+.sp-kpi-label { color:#64748b; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+.sp-kpi-value { color:#142238; font-size:1.35rem; font-weight:900; line-height:1.2; margin-top:2px; }
+.sp-kpi-help { color:#7a8aa0; font-size:.68rem; font-weight:600; margin-top:1px; }
+.sp-outcome { display:flex; gap:14px; align-items:flex-start; margin:12px 0 16px; padding:15px 17px; background:linear-gradient(110deg,#ffffff,#f5f8ff); border:1px solid #dfe7f3; border-left:4px solid var(--c); border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.04); }
+.sp-outcome-icon { width:44px; height:44px; min-width:44px; display:flex; align-items:center; justify-content:center; border-radius:12px; background:var(--soft); font-size:1.3rem; }
+.sp-outcome-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px; }
+.sp-tag { padding:3px 9px; border-radius:999px; font-size:.62rem; font-weight:850; letter-spacing:.05em; background:var(--soft); color:var(--c); }
+.sp-outcome-head { color:#142238; font-size:.95rem; font-weight:850; margin-bottom:4px; }
+.sp-outcome-text { color:#3b4f6b; font-size:.79rem; line-height:1.6; }
+.sp-panel { background:#fff; border:1px solid #e2e8f0; border-radius:14px; padding:14px 16px; box-shadow:0 3px 12px rgba(18,40,75,.035); }
+.sp-panel-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.sp-panel-title { color:#142238; font-size:.9rem; font-weight:850; }
+.sp-panel-meta { color:#64748b; font-size:.68rem; font-weight:700; background:#f1f5f9; border-radius:999px; padding:3px 9px; }
+.sp-step { position:relative; display:grid; grid-template-columns:28px 92px 1fr 88px; align-items:center; gap:10px; padding:7px 0; }
+.sp-step:not(:last-child)::after { content:""; position:absolute; left:13px; top:31px; height:calc(100% - 22px); width:2px; background:#e3eaf4; }
+.sp-step-dot { width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:var(--soft); color:var(--c); border:2px solid var(--c); font-size:.62rem; font-weight:900; z-index:1; }
+.sp-step-name { color:#23344d; font-size:.76rem; font-weight:800; }
+.sp-step-bar { height:7px; background:#f1f5f9; border-radius:999px; overflow:hidden; }
+.sp-step-bar span { display:block; height:100%; background:var(--c); border-radius:999px; opacity:.75; }
+.sp-step-meta { text-align:right; color:#52647b; font-size:.68rem; font-weight:700; }
+.sp-step-meta.err { color:#c2343e; }
+.sp-callout { display:flex; gap:9px; align-items:flex-start; padding:10px 12px; margin-top:10px; border-radius:11px; font-size:.75rem; line-height:1.45; background:var(--soft); color:#2a3b55; border:1px solid var(--line); }
+.sp-callout b { color:var(--c); }
 @media(max-width:900px) { .sp-orch-title { font-size:1.4rem; } .sp-agent-card { min-height:150px; padding:9px; } }
 </style>
 """, unsafe_allow_html=True)
@@ -180,36 +196,89 @@ if result:
                 st.markdown('<div class="sp-agent-arrow">›</div>', unsafe_allow_html=True)
 
     st.markdown('<div class="sp-orch-section" style="margin-top:20px">Latest workflow outcome</div>', unsafe_allow_html=True)
+    fc, risk, inv, critic = result.forecast, result.risk, result.inventory, result.critic
+    rec = critic.recommendation
     kpis = st.columns(4, gap="small")
     kpi_values = [
-        ("Forecast volume", f"{result.forecast.total_forecast:,.0f} units"),
-        ("Risk confidence", f"{result.risk.confidence_score:.0f}/100"),
-        ("Reorder quantity", f"{result.inventory.reorder_qty:,} units"),
-        ("Order value", f"${result.inventory.order_value:,.2f}"),
+        ("Forecast volume", f"{fc.total_forecast:,.0f} units", f"Next {fc.horizon} days · {fc.model_used}", "📈", "#2874f0", "#eaf1ff"),
+        ("Risk confidence", f"{risk.confidence_score:.0f}/100", f"{risk.risk_level.value.title()} risk", "🛡️", "#8b5cf6", "#f2edff"),
+        ("Reorder quantity", f"{inv.reorder_qty:,} units", f"{inv.action.value} · {inv.days_of_cover:.1f} days of cover", "📦", "#0b9b78", "#e6f7f2"),
+        ("Order value", f"${inv.order_value:,.2f}", "Simulated unit costs", "💵", "#d97706", "#fff4e5"),
     ]
-    for col, (label, value) in zip(kpis, kpi_values, strict=False):
-        with col:
-            st.markdown(f'<div class="sp-kpi"><div class="sp-kpi-label">{label}</div><div class="sp-kpi-value">{value}</div></div>', unsafe_allow_html=True)
+    for col, (label, value, helper, icon, color, soft) in zip(kpis, kpi_values, strict=True):
+        col.markdown(
+            f'<div class="sp-kpi" style="--c:{color};--soft:{soft}"><div class="sp-kpi-icon">{icon}</div>'
+            f'<div><div class="sp-kpi-label">{label}</div><div class="sp-kpi-value">{_safe(value)}</div>'
+            f'<div class="sp-kpi-help">{_safe(helper)}</div></div></div>',
+            unsafe_allow_html=True,
+        )
 
-    st.markdown(f'<div class="sp-outcome"><strong>{_safe(result.critic.recommendation.headline)}</strong><br>{_safe(result.critic.explanation)}</div>', unsafe_allow_html=True)
-    left, right = st.columns([1.25, 1], gap="large")
+    action_style = {"HOLD": ("⏸️", "#0b9b78", "#e6f7f2"), "REORDER": ("🛒", "#2874f0", "#eaf1ff"),
+                    "EXPEDITE": ("🚚", "#c2343e", "#fdecec")}
+    verdict_style = {"APPROVED": ("#0b8a55", "#e6f7f0"), "APPROVED_WITH_WARNINGS": ("#b7791f", "#fff4e5"),
+                     "NEEDS_REVISION": ("#b7791f", "#fff4e5"), "NEEDS_HUMAN_REVIEW": ("#c2343e", "#fdecec")}
+    a_icon, a_color, a_soft = action_style.get(rec.action.value, ("📋", "#2874f0", "#eaf1ff"))
+    v_color, v_soft = verdict_style.get(critic.verdict.value, ("#52647b", "#f1f5f9"))
+    st.markdown(
+        f'<div class="sp-outcome" style="--c:{a_color};--soft:{a_soft}">'
+        f'<div class="sp-outcome-icon">{a_icon}</div><div>'
+        f'<div class="sp-outcome-tags"><span class="sp-tag">{rec.action.value}</span>'
+        f'<span class="sp-tag" style="--c:{v_color};--soft:{v_soft}">{critic.verdict.value.replace("_", " ")}</span>'
+        f'<span class="sp-tag" style="--c:#52647b;--soft:#f1f5f9">{rec.risk_level.value} RISK</span></div>'
+        f'<div class="sp-outcome-head">{_safe(rec.headline)}</div>'
+        f'<div class="sp-outcome-text">{_safe(critic.explanation)}</div></div></div>',
+        unsafe_allow_html=True,
+    )
+
+    left, right = st.columns([1.35, 1], gap="large")
     with left:
-        st.markdown("**Execution timeline**")
         if result.trace:
+            step_color = {"forecast": ("#2874f0", "#eaf1ff"), "risk": ("#8b5cf6", "#f2edff"),
+                          "inventory": ("#0b9b78", "#e6f7f2"), "critic": ("#d97706", "#fff4e5")}
+            longest = max(e.duration_ms for e in result.trace) or 1
+            total = sum(e.duration_ms for e in result.trace) / 1000
+            rows = ""
             for entry in result.trace:
-                label = entry.node.replace("_", " ").title()
-                st.markdown(f'<div class="sp-trace-row"><div class="sp-trace-node">{entry.step:02}</div><div class="sp-trace-name">{_safe(label)}</div><div class="sp-trace-meta">{entry.duration_ms:,.0f} ms · {_safe(entry.status)}</div></div>', unsafe_allow_html=True)
+                color, soft = step_color.get(entry.node, ("#64748b", "#f1f5f9"))
+                ok = entry.status == "success"
+                width = max(entry.duration_ms / longest * 100, 2)
+                rows += (
+                    f'<div class="sp-step" style="--c:{color};--soft:{soft}">'
+                    f'<div class="sp-step-dot">{entry.step:02}</div>'
+                    f'<div class="sp-step-name">{_safe(entry.node.replace("_", " ").title())}</div>'
+                    f'<div class="sp-step-bar"><span style="width:{width:.0f}%"></span></div>'
+                    f'<div class="sp-step-meta{"" if ok else " err"}">'
+                    f'{entry.duration_ms:,.0f} ms {"✓" if ok else "✗"}</div></div>'
+                )
+            st.markdown(
+                f'<div class="sp-panel"><div class="sp-panel-head"><span class="sp-panel-title">'
+                f'Execution timeline</span><span class="sp-panel-meta">{len(result.trace)} steps · '
+                f'{total:.1f} s total</span></div>{rows}</div>',
+                unsafe_allow_html=True,
+            )
         else:
             st.caption("No trace entries were recorded for this run.")
-    with right:
-        st.markdown("**Next actions**")
-        st.caption("Review the Critic's validation findings and record the planner decision.")
+    with right, st.container(border=True):
+        st.markdown('<div class="sp-panel-title">Next actions</div>'
+                    '<div class="sp-kpi-help" style="margin:3px 0 8px">Review the Critic\'s '
+                    'findings and record the planner decision.</div>', unsafe_allow_html=True)
         st.page_link("views/critic.py", label="Open human review", icon=":material/rule:")
         st.page_link("views/trace.py", label="Explore full agent trace", icon=":material/account_tree:")
         if result.revision_count:
-            st.warning(f"Forecast revised {result.revision_count} time(s) after Critic feedback.")
-        if result.critic.recommendation.requires_human_review:
-            st.info("Human approval is required before treating this recommendation as a final decision.")
+            st.markdown(
+                '<div class="sp-callout" style="--c:#b7791f;--soft:#fff8eb;--line:#f6deb0">🔁'
+                f'<div><b>Forecast revised {result.revision_count}×</b> after Critic feedback; '
+                f'final model: {_safe(fc.model_used)}.</div></div>', unsafe_allow_html=True)
+        if rec.requires_human_review:
+            st.markdown(
+                '<div class="sp-callout" style="--c:#c2343e;--soft:#fff5f5;--line:#f8d4d6">👤'
+                '<div><b>Human approval required</b> before this recommendation becomes a '
+                'final decision.</div></div>', unsafe_allow_html=True)
+        else:
+            st.markdown(
+                '<div class="sp-callout" style="--c:#0b8a55;--soft:#f0fbf6;--line:#c9eedb">✅'
+                '<div><b>Ready for approval.</b> The Critic found no blocking issues.</div></div>',
+                unsafe_allow_html=True)
 else:
     st.markdown('<div class="sp-orch-prep">01&nbsp; DATA PREPARATION &nbsp;·&nbsp; <span>History ingestion → cleaning → feature engineering</span></div>', unsafe_allow_html=True)
     cols = st.columns([1, .12, 1, .12, 1, .12, 1], gap="small")
