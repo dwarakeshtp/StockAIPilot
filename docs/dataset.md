@@ -13,7 +13,8 @@ for evaluation only.
 (`data.date_shift_weeks` in `config/settings.yaml`), so the history ends on **2026-05-24**
 (originally 2016-05-22) and the forecast covers 25-31 May 2026. Whole weeks keep weekdays,
 weekly patterns and SNAP days correct; holidays land within a day or two of their real
-dates. Set it to `0` for the original dates.
+dates. Set it to `0` for the original dates. The shift is applied when the database is
+loaded, so after changing it run `python scripts/init_db.py --rebuild`.
 
 | What is loaded | When |
 |---|---|

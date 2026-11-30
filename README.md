@@ -95,6 +95,11 @@ scripts/dev.sh
 
 Open **http://localhost:8501** and click **Run all** in the sidebar. 🎉
 
+> [!IMPORTANT]
+> **Already have a database from an earlier version?** Rebuild it once to get the 2026
+> dates and current product names (runs and decisions are kept):
+> `python scripts/init_db.py --source raw --rebuild` (or `--source processed` for the sample).
+
 <details>
 <summary><b>More commands</b></summary>
 
