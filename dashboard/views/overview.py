@@ -53,47 +53,55 @@ st.markdown("""
 .sp-section-sub { color:#52647b; font-size:.77rem; margin-top:.14rem; }
 .sp-kpi-card {
   box-sizing:border-box; width:100%; min-height:112px; height:100%;
-  display:flex; align-items:center; gap:13px; padding:17px 16px;
-  background:#fff !important; border:1px solid #e1e8f0; border-radius:15px;
-  box-shadow:0 3px 12px rgba(18,40,75,.045);
+  display:flex; align-items:center; gap:13px; padding:15px 16px;
+  background:#fff !important; border:1px solid #e2e8f0; border-top:3px solid var(--c);
+  border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.045);
 }
 .sp-kpi-icon {
-  width:44px; height:44px; border-radius:12px; display:flex;
-  align-items:center; justify-content:center; flex:0 0 44px;
-  font-size:1.25rem; font-weight:850;
+  width:44px; height:44px; border-radius:12px; display:flex; background:var(--soft);
+  align-items:center; justify-content:center; flex:0 0 44px; font-size:1.25rem;
 }
-.sp-kpi-label { color:#465a74; font-size:.75rem; font-weight:750; }
+.sp-kpi-label { color:#64748b; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
 .sp-kpi-value { color:#111c31; font-size:1.48rem; font-weight:900; line-height:1.22; margin-top:2px; }
-.sp-kpi-foot { color:#087a4b; font-size:.70rem; font-weight:650; margin-top:3px; }
+.sp-kpi-foot { color:#7a8aa0; font-size:.69rem; font-weight:650; margin-top:2px; }
 .sp-step-card {
-  box-sizing:border-box; width:100%; min-height:104px; height:100%;
-  padding:10px; background:#fff !important; border:1px solid #e1e8f0;
-  border-radius:15px; box-shadow:0 3px 12px rgba(18,40,75,.035);
+  position:relative; box-sizing:border-box; width:100%; min-height:92px; height:100%;
+  display:flex; align-items:center; gap:13px; padding:14px 16px;
+  background:#fff !important; border:1px solid #e2e8f0; border-top:3px solid var(--c);
+  border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.04);
 }
-.sp-step-inner {
-  display:flex; align-items:center; gap:13px; min-height:82px;
-  padding:12px 14px; border-radius:12px;
+.sp-step-badge {
+  position:absolute; top:10px; right:12px; padding:2px 8px; border-radius:999px;
+  background:var(--soft); color:var(--c); font-size:.6rem; font-weight:900;
 }
 .sp-step-icon {
-  width:44px; height:44px; border-radius:12px; background:#fff;
-  display:flex; align-items:center; justify-content:center;
-  font-size:1.25rem; font-weight:850; flex:0 0 44px;
+  width:44px; height:44px; border-radius:12px; background:var(--soft);
+  display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex:0 0 44px;
 }
-.sp-step-title { color:#142238; font-size:.88rem; font-weight:850; }
-.sp-step-sub { color:#40536d; font-size:.74rem; margin-top:4px; }
+.sp-step-title { color:#142238; font-size:.88rem; font-weight:850; padding-right:30px; }
+.sp-step-sub { color:#52647b; font-size:.74rem; margin-top:3px; }
 .sp-assistant-note {
   background:#f1efff; border:1px solid #ded6ff; border-radius:11px;
   color:#29345d; font-size:.77rem; line-height:1.5;
   padding:.72rem .78rem; margin:.45rem 0 .65rem;
 }
-.sp-status-row { display:flex; gap:.55rem; align-items:flex-start; margin:.7rem 0; }
-.sp-status-check {
-  width:22px; height:22px; border-radius:50%; background:#d9f5e7;
-  color:#087a4b; display:flex; align-items:center; justify-content:center;
-  font-weight:900; flex-shrink:0;
+.sp-wf { margin:.55rem 0 .35rem; }
+.sp-wf-row { position:relative; display:flex; gap:.6rem; align-items:center; padding:6px 0; }
+.sp-wf-row:not(:last-child)::after {
+  content:""; position:absolute; left:13px; top:32px; height:calc(100% - 20px);
+  width:2px; background:#e3eaf4;
 }
-.sp-status-name { color:#142238; font-size:.77rem; font-weight:750; }
-.sp-status-state { color:#087a4b; font-size:.70rem; font-weight:650; }
+.sp-wf-dot {
+  width:28px; height:28px; min-width:28px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; background:var(--soft); color:var(--c);
+  border:2px solid var(--c); font-size:.85rem; z-index:1;
+}
+.sp-wf-name { color:#142238; font-size:.77rem; font-weight:800; }
+.sp-wf-meta { color:#7a8aa0; font-size:.66rem; font-weight:650; margin-top:1px; }
+.sp-wf-pill {
+  margin-left:auto; padding:2px 8px; border-radius:999px; font-size:.6rem; font-weight:850;
+  background:var(--sbg); color:var(--s); white-space:nowrap;
+}
 div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
   background:#fff; border:1px solid #cbd5e1; min-height:42px; border-radius:10px;
 }
@@ -170,8 +178,8 @@ def _percent(value: float | None) -> str:
 
 def _kpi(label: str, value: str, foot: str, symbol: str, fg: str, bg: str) -> None:
     st.markdown(
-        f'<div class="sp-kpi-card"><div class="sp-kpi-icon" '
-        f'style="color:{fg};background:{bg}">{symbol}</div><div>'
+        f'<div class="sp-kpi-card" style="--c:{fg};--soft:{bg}">'
+        f'<div class="sp-kpi-icon">{symbol}</div><div>'
         f'<div class="sp-kpi-label">{label}</div>'
         f'<div class="sp-kpi-value">{value}</div>'
         f'<div class="sp-kpi-foot">{foot}</div></div></div>',
@@ -271,23 +279,29 @@ def _status_panel(run_map: dict) -> None:
     if latest is None:
         st.info("No workflow has run yet. Use Run item or Run all in the sidebar.")
         return
-    nodes = {str(entry.node).lower() for entry in latest.trace}
-    for label, key in [
-        ("Demand Forecasting", "forecast"),
-        ("Risk Analysis", "risk"),
-        ("Inventory Planning", "inventory"),
-        ("Recommendations Ready", "critic"),
+    by_node = {str(entry.node).lower(): entry for entry in latest.trace}
+    rows = ""
+    for label, key, icon, color, soft in [
+        ("Demand Forecasting", "forecast", "📈", "#2874f0", "#eaf1ff"),
+        ("Risk Analysis", "risk", "🛡️", "#8b5cf6", "#f2edff"),
+        ("Inventory Planning", "inventory", "📦", "#0b9b78", "#e6f7f2"),
+        ("Recommendations Ready", "critic", "🧐", "#d97706", "#fff4e5"),
     ]:
-        complete = any(key in node for node in nodes)
-        state = "Completed" if complete else "Not recorded"
-        color = "#087a4b" if complete else "#946200"
-        st.markdown(
-            f'<div class="sp-status-row"><div class="sp-status-check">'
-            f'{"✓" if complete else "·"}</div><div>'
-            f'<div class="sp-status-name">{label}</div>'
-            f'<div class="sp-status-state" style="color:{color}">{state}</div>'
-            f'</div></div>', unsafe_allow_html=True,
+        entry = by_node.get(key)
+        if entry is not None and entry.status == "success":
+            pill, s, sbg = "Completed", "#0b8a55", "#e6f7f0"
+        elif entry is not None:
+            pill, s, sbg = "Failed", "#c2343e", "#fdecec"
+        else:
+            pill, s, sbg = "Not recorded", "#946200", "#fff4e5"
+        meta = f"{entry.duration_ms / 1000:.2f} s" if entry is not None else "—"
+        rows += (
+            f'<div class="sp-wf-row" style="--c:{color};--soft:{soft};--s:{s};--sbg:{sbg}">'
+            f'<div class="sp-wf-dot">{icon}</div><div><div class="sp-wf-name">{label}</div>'
+            f'<div class="sp-wf-meta">{meta}</div></div>'
+            f'<span class="sp-wf-pill">{pill}</span></div>'
         )
+    st.markdown(f'<div class="sp-wf">{rows}</div>', unsafe_allow_html=True)
     st.caption(f"Latest run · {latest.created_at:%d %b %Y, %I:%M %p}")
 
 
@@ -400,20 +414,21 @@ with filter_col:
 period_days = {"Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90}[selected_period]
 
 steps = [
-    ("1. Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "▶"),
-    ("2. AI Settings", "Review model and agent configuration", "#E6F7EF", "#159B62", "✣"),
-    ("3. Monitor & Insights", "Track performance and take action", "#FFF2E7", "#A45E08", "▥"),
+    ("Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "🎛️"),
+    ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️"),
+    ("Monitor & Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊"),
 ]
 step_columns = st.columns(3, gap="small")
-for col, (title, subtitle, bg, fg, symbol) in zip(step_columns, steps, strict=False):
-    with col:
-        st.markdown(
-            f'<div class="sp-step-card"><div class="sp-step-inner" style="background:{bg}">'
-            f'<div class="sp-step-icon" style="color:{fg}">{symbol}</div><div>'
-            f'<div class="sp-step-title">{title}</div>'
-            f'<div class="sp-step-sub">{subtitle}</div></div></div></div>',
-            unsafe_allow_html=True,
-        )
+for number, (col, (title, subtitle, bg, fg, symbol)) in enumerate(
+        zip(step_columns, steps, strict=True), 1):
+    col.markdown(
+        f'<div class="sp-step-card" style="--c:{fg};--soft:{bg}">'
+        f'<span class="sp-step-badge">0{number}</span>'
+        f'<div class="sp-step-icon">{symbol}</div><div>'
+        f'<div class="sp-step-title">{title}</div>'
+        f'<div class="sp-step-sub">{subtitle}</div></div></div>',
+        unsafe_allow_html=True,
+    )
 
 try:
     recommendations = api().recommendations()
@@ -449,10 +464,10 @@ except (ApiError, TypeError, ValueError, KeyError):
 
 kpi_columns = st.columns(4, gap="small")
 kpi_items = [
-    ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "⬡", BLUE, "#EAF1FF"),
-    ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "△", RED, "#FFECEF"),
-    ("Forecast Accuracy", _percent(accuracy),"1 − portfolio WAPE · holdout", "◎", PURPLE, "#F4EDFF"),
-    ("Inventory Value", _money(order_value), "Proposed order value · simulated", "▤", "#A45E08", "#FFF3E4"),
+    ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "📦", BLUE, "#EAF1FF"),
+    ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "🚨", RED, "#FFECEF"),
+    ("Forecast Accuracy", _percent(accuracy), "1 − portfolio WAPE · holdout", "🎯", PURPLE, "#F4EDFF"),
+    ("Proposed Order Value", _money(order_value), "Sum over latest recommendations · simulated", "💵", "#C26A0A", "#FFF3E4"),
 ]
 for col, item in zip(kpi_columns, kpi_items, strict=False):
     with col:
