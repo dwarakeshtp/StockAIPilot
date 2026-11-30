@@ -1,10 +1,9 @@
 """Create and populate the StockPilot SQLite database.
 
 Usage:
-    python scripts/init_db.py                      # configured source (synthetic demo by default)
+    python scripts/init_db.py                      # configured source (M5 seed with shifted dates)
     python scripts/init_db.py --source raw         # whole CA_1 FOODS category (~1,400 items)
     python scripts/init_db.py --source processed   # committed 12-item seed only
-    python scripts/init_db.py --source synthetic --rebuild  # deterministic 2026 demo data
     python scripts/init_db.py --rebuild            # reload data (runs/decisions/jobs are kept)
     python scripts/init_db.py --download --source raw   # fetch the M5 CSVs first
 """
@@ -28,8 +27,7 @@ def main() -> int:
     """Entry point."""
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", choices=["auto", "raw", "processed", "synthetic"],
-                        default="auto")
+    parser.add_argument("--source", choices=["auto", "raw", "processed"], default="auto")
     parser.add_argument("--rebuild", action="store_true", help="Reload even if populated")
     parser.add_argument("--download", action="store_true", help="Download the raw M5 CSVs")
     args = parser.parse_args()

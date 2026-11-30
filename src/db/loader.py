@@ -29,6 +29,7 @@ from src.data.ingestion import (
     ProcessedParquetSource,
     SalesDataset,
     SyntheticSource,
+    shift_dataset_dates,
     select_items,
 )
 from src.data.simulate_inventory import (
@@ -43,7 +44,7 @@ from src.utils.ids import utc_now
 
 logger = get_logger(__name__)
 
-InitSource = Literal["auto", "raw", "processed", "synthetic"]
+InitSource = Literal["auto", "raw", "processed"]
 M5_DAY_ONE = pd.Timestamp("2011-01-29")
 ITEM_COLUMNS = ["item_id", "dept_id", "cat_id", "store_id", "product_name", "department",
                 "unit", "perishable", "profile_note", "is_demo"]
@@ -235,7 +236,8 @@ def load_from_processed_seed(engine: Engine, settings: Settings) -> LoadReport:
     source = ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path)
     if not source.available():
         raise FileNotFoundError(f"Processed seed not found at {cfg.sales_path}")
-    return load_dataset(engine, settings, source.load(), source="m5_processed")
+    dataset = shift_dataset_dates(source.load(), cfg.m5_date_anchor)
+    return load_dataset(engine, settings, dataset, source="m5_processed")
 
 
 def load_from_m5_raw(engine: Engine, settings: Settings) -> LoadReport:
@@ -254,10 +256,17 @@ def load_from_m5_raw(engine: Engine, settings: Settings) -> LoadReport:
     cal = cal[["date", "d", "wm_yr_wk", "event_name_1", "event_type_1", snap_col]].rename(
         columns={"event_name_1": "event_name", "event_type_1": "event_type", snap_col: "snap"})
     calendar = _calendar_frame([cal])
-    d_to_date = dict(zip(calendar["d"], calendar["date"], strict=True))
 
     item_ids = sorted(wide["item_id"].tolist())
     day_cols = [c for c in wide.columns if c.startswith("d_")]
+    if cfg.m5_date_anchor is not None:
+        history_end = calendar.loc[calendar["d"] == day_cols[-1], "date"].iloc[0]
+        offset = pd.Timestamp(cfg.m5_date_anchor) - pd.Timestamp(history_end)
+        calendar["date"] = (pd.to_datetime(calendar["date"]) + offset).dt.strftime(
+            "%Y-%m-%d"
+        )
+        cal["date"] = cal["date"] + offset
+    d_to_date = dict(zip(calendar["d"], calendar["date"], strict=True))
     window = wide.set_index("item_id")[day_cols[-cfg.history_days:]]
     demo_ids = choose_demo_items(settings, item_ids, window)
 
@@ -308,9 +317,8 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
 
     Args:
         settings: Application settings (database URL, data paths).
-        source: ``raw`` (M5 CSVs), ``processed`` (committed seed), ``synthetic``
-            (date-anchored deterministic demo), or ``auto`` (raw when available,
-            else the seed, else synthetic if allowed).
+        source: ``raw`` (M5 CSVs), ``processed`` (committed seed), or ``auto``
+            (raw when available, else the seed, else synthetic if allowed).
         rebuild: Reload the data tables even if they already hold data. Runs,
             decisions and jobs are preserved.
         engine: Engine to use (defaults to ``settings.database.url``).
@@ -322,11 +330,11 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
     engine = engine or get_engine(settings.database.url)
     create_schema(engine)
     current = read_meta(engine)
-    # An explicit synthetic source must replace an existing M5/seed database;
-    # otherwise a populated database would silently keep displaying old dates.
-    if current.get("source") and not rebuild and not (
-        source == "synthetic" and current.get("source") != "synthetic"
-    ):
+    expected_source = {"raw": "m5_raw", "processed": "m5_processed"}.get(source)
+    anchor = settings.data.m5_date_anchor
+    dates_aligned = not anchor or current.get("last_sales_date") == str(anchor)
+    if (current.get("source") and dates_aligned and not rebuild
+            and (source == "auto" or current.get("source") == expected_source)):
         report = LoadReport(**json.loads(current.get("load_report", "{}") or "{}"))
         report.skipped = True
         return report
@@ -338,18 +346,11 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
         raise FileNotFoundError(f"Raw M5 CSVs not found in {settings.data.raw_dir}. "
                                 "Run `python scripts/download_data.py` first.")
     cfg = settings.data
-    if source == "synthetic":
-        synthetic = SyntheticSource(
-            n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
-            end_date=cfg.synthetic_end_date, seed=cfg.random_seed
-        ).load()
-        return load_dataset(engine, settings, synthetic)
     if ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path).available():
         return load_from_processed_seed(engine, settings)
     if source == "auto" and cfg.allow_synthetic_fallback:
         synthetic = SyntheticSource(
-            n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
-            end_date=cfg.synthetic_end_date, seed=cfg.random_seed
+            n_items=min(cfg.n_items, 8), history_days=cfg.history_days, seed=cfg.random_seed
         ).load()
         return load_dataset(engine, settings, synthetic)
     raise FileNotFoundError(f"No data source available (looked in {cfg.raw_dir} and "

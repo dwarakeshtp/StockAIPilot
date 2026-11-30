@@ -297,7 +297,7 @@ erDiagram
 
 | Failure | Behaviour |
 |---|---|
-| Raw M5 CSVs missing | `init_db` loads the 12-item parquet seed (then synthetic data, if allowed) and `/system/info` reports the source |
+| Raw M5 CSVs missing | `init_db` loads the 12-item parquet M5 seed, shifts only its dates to the configured presentation anchor, and `/system/info` reports the source |
 | Database empty | Data endpoints return 503 with the `init_db` command; `/health` reports `database: empty` |
 | API unreachable | The dashboard shows a banner with the command to start the API |
 | One item fails inside a job | The job continues; it ends `partial` with the error listed |

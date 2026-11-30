@@ -16,8 +16,8 @@ data:
   # Use a synthetic M5-shaped dataset if the processed M5 subset is missing.
   allow_synthetic_fallback: true
   random_seed: 42
-  # Synthetic demo data ends on this date; it is not real 2026 M5 data.
-  synthetic_end_date: "2026-11-30"
+  # Shift M5 dates for local presentation; values and metadata remain unchanged.
+  m5_date_anchor: "2026-11-30"
 
 forecast:
   horizon: 7
@@ -85,8 +85,8 @@ database:
   url: sqlite:///data/db/stockpilot.db
   # Load the M5 CSVs into the database when the API starts and the DB is empty.
   init_on_startup: true
-  # synthetic = deterministic demo data ending on data.synthetic_end_date.
-  init_source: synthetic
+  # processed = committed M5 seed; its dates are shifted to data.m5_date_anchor.
+  init_source: processed
 
 # FastAPI backend. The dashboard calls base_url (override with STOCKPILOT_API_URL).
 api:
