@@ -154,8 +154,8 @@ Scored on 20 products against real sales the system had not seen
 | | Agents | Simple baseline |
 |---|:---:|:---:|
 | Forecast error (MAE, 4 weekly origins) | **6.66** | 7.99 |
-| Stockout days (56-day simulation) | **10** | 75 |
-| Total simulated cost | **3,932** | 6,294 |
+| Stockout days (56-day simulation) | **19** | 75 |
+| Total simulated cost | **4,089** | 6,294 |
 
 Forecasts are 17% more accurate than the baseline, though plain ARIMA is about as good. The
 inventory policy prevents most stockouts at lower total cost, at the price of more frequent

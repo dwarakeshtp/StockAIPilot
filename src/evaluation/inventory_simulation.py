@@ -192,6 +192,31 @@ def compare_policies(
     return {"agentic": agentic, "naive": naive}
 
 
+def causal_fit_predict(
+    raw_sales: pd.DataFrame,
+    fit_predict: Callable[[pd.DataFrame, pd.DataFrame], np.ndarray],
+) -> Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]:
+    """Wrap ``fit_predict`` so each refit sees only what was known at that moment.
+
+    For a review block starting on day *t*, the raw sales before *t* are cleaned
+    again (so stockout masking cannot use later days), features are rebuilt, and
+    the forecast frame carries the last known price forward instead of using the
+    block's real prices. Calendar events and SNAP days are known in advance.
+    """
+    raw = raw_sales.assign(date=pd.to_datetime(raw_sales["date"]))
+
+    def run(_train: pd.DataFrame, future: pd.DataFrame) -> np.ndarray:
+        from src.data.cleaning import clean_item_sales
+        from src.data.features import build_features, build_future_frame
+
+        history, _ = clean_item_sales(raw[raw["date"] < future["date"].min()])
+        feats = build_features(history)
+        calendar = future[["date", "event_name", "event_type", "snap"]]
+        return fit_predict(feats, build_future_frame(feats, calendar, len(future)))
+
+    return run
+
+
 COST_KEYS = ("holding_cost", "ordering_cost", "lost_sales_cost", "total_cost")
 
 

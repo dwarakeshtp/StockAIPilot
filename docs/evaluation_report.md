@@ -1,6 +1,6 @@
 # Evaluation Report
 
-_Generated 2026-11-30 17:29:06 UTC on 20 products. Regenerate with `python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._
+_Generated 2026-11-30T18:07:26 UTC on 20 products. Regenerate with `python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._
 
 ## 1. Forecast accuracy
 
@@ -51,18 +51,18 @@ Recent history is scaled up or down to mimic a sudden demand change; the forecas
 
 ## 3. Inventory simulation
 
-The last 56 days of real demand are replayed with the same starting stock. **Agentic:** the agents' safety stock and reorder policy, refit weekly. **Naive:** a fixed reorder rule based on average sales. Unmet demand is lost.
+The last 56 days of real demand are replayed with the same starting stock. **Agentic:** the agents' safety stock and reorder policy, with the model, demand error and risk factor estimated only from data before the window and the forecast refit weekly on the sales known at each review date. **Naive:** a fixed reorder rule based on the average sales before the window. Unmet demand is lost.
 
 |  | stockout_days | lost_units | fill_rate | avg_inventory | n_orders | holding_cost | ordering_cost | lost_sales_cost | total_cost |
 |---|---|---|---|---|---|---|---|---|---|
-| agentic | 10.00 | 142.20 | 0.99 | 2984.40 | 139.00 | 157.13 | 3475.00 | 300.32 | 3932.45 |
+| agentic | 19.00 | 259.70 | 0.99 | 2876.50 | 141.00 | 145.65 | 3525.00 | 418.32 | 4088.96 |
 | naive | 75.00 | 2027.80 | 0.92 | 3657.00 | 80.00 | 151.28 | 2000.00 | 4142.86 | 6294.15 |
 
-Agentic: **10 stockout days vs 75**, fill rate **99.4% vs 91.8%**, 139 vs 80 orders.
+Agentic: **19 stockout days vs 75**, fill rate **99.0% vs 91.8%**, 141 vs 80 orders.
 
-Total cost over the window: **agentic 3,932 vs naive 6,294**. Cost = holding + 25.0 per order + lost units x unit cost x 1. Costs use simulated prices.
+Total cost over the window: **agentic 4,089 vs naive 6,294**. Cost = holding + 25.0 per order + lost units x unit cost x 1. Costs use simulated prices.
 
-The agentic policy is cheaper whenever a lost sale costs more than **0.39x unit cost**.
+The agentic policy is cheaper whenever a lost sale costs more than **0.41x unit cost**.
 
 ## 4. Critic rule coverage test
 
@@ -80,3 +80,4 @@ The agentic policy is cheaper whenever a lost sale costs more than **0.39x unit 
 * One store, one category, 20 products, a few consecutive weeks.
 * Stock levels, lead times and costs are simulated; M5 records sales, not true demand.
 * The backtest used for model choice selects the ARIMA order on the full history, which slightly flatters ARIMA there (the rolling hold-out above is not affected).
+* No look-ahead: hold-out and simulation forecasts use only data before each forecast date, with the last known price carried forward.

@@ -15,7 +15,7 @@ once so every page has results. Add an LLM key to `.env` for LLM-written explana
 | 7 | Review & Approval (Hass Avocado) | Revision loop | "Models disagreed, so the Critic sent the forecast back once, then escalated." |
 | 8 | Review & Approval | Copilot: "What if lead time is 10 days?"; record a MODIFY decision; download the PO | "Answers come from the agents' numbers and are fact-checked." |
 | 9 | Execution Trace | Forecast → Critic → Forecast loop, step details | "Everything is traceable." |
-| 10 | Insights | Results | "10 vs 75 stockout days at lower cost; forecasts 17% better than baseline." |
+| 10 | Insights | Results | "19 vs 75 stockout days at lower cost; forecasts 17% better than baseline." |
 
 **Closing line:** "Numbers come from code, words from the LLM, and nothing reaches the
 planner unchecked."

@@ -109,8 +109,11 @@ def render_report(summary: dict) -> str:
         lines += [
             "## 3. Inventory simulation", "",
             f"The last {sim['days']} days of real demand are replayed with the same starting "
-            "stock. **Agentic:** the agents' safety stock and reorder policy, refit weekly. "
-            "**Naive:** a fixed reorder rule based on average sales. Unmet demand is lost.", "",
+            "stock. **Agentic:** the agents' safety stock and reorder policy, with the model, "
+            "demand error and risk factor estimated only from data before the window and "
+            "the forecast refit weekly on the sales known at each review date. **Naive:** a "
+            "fixed reorder rule based on the average sales before the window. Unmet demand "
+            "is lost.", "",
             _table(totals, ".2f"), "",
             f"Agentic: **{int(a['stockout_days'])} stockout days vs "
             f"{int(n['stockout_days'])}**, fill rate **{a['fill_rate']:.1%} vs "
@@ -152,6 +155,8 @@ def render_report(summary: dict) -> str:
         "* Stock levels, lead times and costs are simulated; M5 records sales, not true demand.",
         "* The backtest used for model choice selects the ARIMA order on the full history, "
         "which slightly flatters ARIMA there (the rolling hold-out above is not affected).",
+        "* No look-ahead: hold-out and simulation forecasts use only data before each "
+        "forecast date, with the last known price carried forward.",
         "",
     ]
     return "\n".join(lines)

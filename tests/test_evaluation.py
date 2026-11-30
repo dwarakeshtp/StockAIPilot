@@ -244,3 +244,57 @@ def test_rolling_holdout_points_records_failed_runs(settings, repository, monkey
     assert points.empty
     assert failures == [{"origin": failures[0]["origin"], "item_id": repository.item_ids[0],
                          "error": "node failed"}]
+
+
+# --- No look-ahead guards -----------------------------------------------------------
+
+class _RecordingForecaster:
+    """Forecaster stub that records what it was trained on and asked to predict."""
+
+    name = "recorder"
+    seen: list[tuple[pd.Timestamp, pd.DataFrame]] = []
+
+    def fit(self, train: pd.DataFrame):
+        self._last = train["date"].max()
+        return self
+
+    def predict(self, future: pd.DataFrame) -> pd.DataFrame:
+        _RecordingForecaster.seen.append((self._last, future.copy()))
+        return future[["date"]].assign(yhat=1.0, lower=0.0, upper=2.0)
+
+
+def test_backtest_folds_do_not_see_future_prices(item_sales) -> None:
+    from src.evaluation.backtest import rolling_origin_backtest
+
+    clean, _ = clean_item_sales(item_sales)
+    feats = build_features(clean)
+    feats.loc[feats.index[-14:], "sell_price"] *= 3  # a price jump inside the test folds
+    feats["price_ratio"] = feats["sell_price"] / feats["sell_price"].rolling(28, 1).mean()
+    _RecordingForecaster.seen = []
+    rolling_origin_backtest(_RecordingForecaster, feats, horizon=7, folds=2,
+                            regressors=("price_ratio",))
+    for trained_until, future in _RecordingForecaster.seen:
+        assert future["date"].min() > trained_until
+        assert future["price_ratio"].nunique() == 1  # last known price carried forward
+        history = feats[feats["date"] <= trained_until]["sell_price"]
+        assert future["price_ratio"].iloc[0] == pytest.approx(
+            history.iloc[-1] / history.tail(28).mean())
+
+
+def test_simulation_refits_only_on_past_data(item_sales) -> None:
+    from src.evaluation.inventory_simulation import causal_fit_predict
+
+    clean, _ = clean_item_sales(item_sales)
+    feats = build_features(clean)
+    calls = []
+
+    def fake(train: pd.DataFrame, future: pd.DataFrame) -> np.ndarray:
+        calls.append((train["date"].max(), future))
+        return np.ones(len(future))
+
+    fit_predict = causal_fit_predict(item_sales, fake)
+    block = feats.iloc[-7:]
+    fit_predict(feats, block)  # even when handed the full frame, it only uses the past
+    trained_until, future = calls[0]
+    assert trained_until < block["date"].min()
+    assert future["price_ratio"].nunique() == 1

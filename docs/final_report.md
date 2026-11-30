@@ -38,10 +38,10 @@ did not beat simply using ARIMA or the ensemble.
 
 | | Agentic | Simple reorder rule |
 |---|---|---|
-| Stockout days | **10** | 75 |
-| Fill rate | **99.4%** | 91.8% |
-| Orders placed | 139 | **80** |
-| Total cost | **3,932** | 6,294 |
+| Stockout days | **19** | 75 |
+| Fill rate | **99.0%** | 91.8% |
+| Orders placed | 141 | **80** |
+| Total cost | **4,089** | 6,294 |
 
 Far fewer stockouts at lower total cost, at the price of more frequent orders.
 
@@ -90,6 +90,6 @@ Fill in after the presentation:
 ## 6. Conclusion
 
 Cooperating agents with a Critic and a human decision step cut simulated stockouts from 75
-to 10 days at lower total cost, and every recommendation comes with a traceable,
+to 19 days at lower total cost, and every recommendation comes with a traceable,
 fact-checked explanation. The forecasting gain over plain ARIMA is small, which points to
 inventory policy and validation, not model selection, as where the agents add most value.

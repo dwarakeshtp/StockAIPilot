@@ -33,6 +33,7 @@ import pandas as pd  # noqa: E402
 from src.config.settings import load_settings  # noqa: E402
 from src.data.cleaning import clean_item_sales  # noqa: E402
 from src.data.features import PROPHET_REGRESSORS, build_features, prophet_holidays  # noqa: E402
+from src.data.repository import InMemoryRepository  # noqa: E402
 from src.db.loader import init_db  # noqa: E402
 from src.db.repository import SQLiteRepository  # noqa: E402
 from src.evaluation.demand_shock_eval import evaluate_demand_shocks  # noqa: E402
@@ -40,9 +41,11 @@ from src.evaluation.holdout import (  # noqa: E402
     holdout_accuracy,
     rolling_holdout_points,
     summarise_rolling,
+    truncate_at_origin,
 )
 from src.evaluation.inventory_simulation import (  # noqa: E402
     aggregate,
+    causal_fit_predict,
     compare_policies,
     policy_cost,
 )
@@ -106,17 +109,36 @@ def run_rolling_holdout(item_ids: list[str], repo: SQLiteRepository, settings, n
 
 def run_inventory_simulation(results, repo: SQLiteRepository, settings, days: int = 56,
                              lost_sales_penalty: float = 1.0) -> dict:
-    """Simulate both policies for every item and cost them."""
+    """Simulate both policies for every item and cost them, without look-ahead.
+
+    The window is the last ``days`` of history. Everything the agentic policy uses is
+    estimated from data before the window: the model, ARIMA order, demand error and
+    risk factor come from a pipeline run at the window start, and the weekly refits
+    see only the sales known at each review date (see ``causal_fit_predict``).
+    """
+    item_ids = [r.item_id for r in results]
+    base = repo.to_dataset(item_ids)
+    window_origin = base.last_date - pd.Timedelta(days=days)
+    start_data, _ = truncate_at_origin(base, window_origin, settings.forecast.horizon)
+    start_repo = InMemoryRepository(settings, dataset=start_data)
+    start_repo.__dict__["inventory_params"] = repo.inventory_params.copy()
+    start_runner = PipelineRunner(settings.model_copy(update={
+        "llm": settings.llm.model_copy(update={"provider": "none"}),
+        "outputs": settings.outputs.model_copy(
+            update={"root": settings.outputs.evaluation_dir / "holdout_runs"}),
+    }), repository=start_repo)
+
     per_item, raw, costs = [], [], []
     for r in results:
-        clean, _ = clean_item_sales(repo.item_sales(r.item_id))
+        sales = repo.item_sales(r.item_id)
+        clean, _ = clean_item_sales(sales)
         feats = build_features(clean)
-        holidays = prophet_holidays(feats)
-        fit_predict = _fit_predict_factory(
-            r.forecast.model_used, r.forecast.arima_order, holidays, settings
-        )
+        start = start_runner.run_item(r.item_id)  # sees only data before the window
+        fit_predict = causal_fit_predict(sales, _fit_predict_factory(
+            start.forecast.model_used, start.forecast.arima_order, prophet_holidays(feats),
+            settings))
         params = repo.item_inventory_params(r.item_id)
-        sigma = r.forecast.selected_metrics.rmse * r.risk.uncertainty_multiplier
+        sigma = start.inventory.adjusted_demand_std  # backtest error x risk factor
         out = compare_policies(
             feats, params, sigma, fit_predict, days=days,
             service_level=settings.inventory.service_level,
@@ -132,7 +154,7 @@ def run_inventory_simulation(results, repo: SQLiteRepository, settings, days: in
         costs.append(cost)
         a, n = out["agentic"], out["naive"]
         per_item.append({
-            "item_id": r.item_id, "model": r.forecast.model_used,
+            "item_id": r.item_id, "model": start.forecast.model_used,
             "stockout_days_agentic": a.stockout_days, "stockout_days_naive": n.stockout_days,
             "fill_rate_agentic": a.fill_rate, "fill_rate_naive": n.fill_rate,
             "avg_inv_agentic": a.avg_inventory, "avg_inv_naive": n.avg_inventory,
