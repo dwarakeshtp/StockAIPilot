@@ -80,6 +80,26 @@ st.markdown("""
   display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex:0 0 34px;
 }
 .sp-step-title { color:#142238; font-size:.82rem; font-weight:850; }
+/* Whole card is clickable: an invisible page link covers it (in-app navigation). */
+[class*="st-key-sp_step_"] { position:relative; }
+[class*="st-key-sp_step_"] .sp-step-card { transition:box-shadow .15s, transform .15s; }
+[class*="st-key-sp_step_"]:hover .sp-step-card {
+  transform:translateY(-1px); box-shadow:0 6px 16px rgba(18,40,75,.09); border-color:var(--c);
+}
+.sp-step-go { color:var(--c); font-weight:900; font-size:.9rem; margin-left:6px;
+  opacity:.35; transition:opacity .15s, transform .15s; }
+[class*="st-key-sp_step_"]:hover .sp-step-go { opacity:1; transform:translateX(2px); }
+[class*="st-key-sp_step_"] [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {
+  position:absolute !important; inset:14px 0 6px 0; z-index:5; margin:0; width:auto !important;
+}
+[class*="st-key-sp_step_"] [data-testid="stPageLink"],
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] > div,
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] a {
+  width:100%; height:100%; max-width:none;
+}
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] a {
+  display:block; opacity:0; cursor:pointer;
+}
 .sp-step-sub { color:#64748b; font-size:.71rem; margin-top:1px; }
 .sp-assistant-note {
   background:#f1efff; border:1px solid #ded6ff; border-radius:11px;
@@ -415,21 +435,27 @@ with filter_col:
 period_days = {"Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90}[selected_period]
 
 steps = [
-    ("Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "🎛️"),
-    ("Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊"),
-    ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️"),
+    ("Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "🎛️",
+     "views/orchestrate.py"),
+    ("Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊",
+     "views/metrics.py"),
+    ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️",
+     "views/settings.py"),
 ]
 step_columns = st.columns(3, gap="medium")
-for number, (col, (title, subtitle, bg, fg, symbol)) in enumerate(
+for number, (col, (title, subtitle, bg, fg, symbol, page)) in enumerate(
         zip(step_columns, steps, strict=True), 1):
-    col.markdown(
-        f'<div class="sp-step-card" style="--c:{fg};--soft:{bg}">'
-        f'<div class="sp-step-icon">{symbol}</div><div>'
-        f'<div class="sp-step-title">{title}</div>'
-        f'<div class="sp-step-sub">{subtitle}</div></div>'
-        f'<span class="sp-step-badge">0{number}</span></div>',
-        unsafe_allow_html=True,
-    )
+    with col, st.container(key=f"sp_step_{number}"):
+        st.markdown(
+            f'<div class="sp-step-card" style="--c:{fg};--soft:{bg}">'
+            f'<div class="sp-step-icon">{symbol}</div><div>'
+            f'<div class="sp-step-title">{title}</div>'
+            f'<div class="sp-step-sub">{subtitle}</div></div>'
+            f'<span class="sp-step-badge">0{number}</span>'
+            f'<span class="sp-step-go">→</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.page_link(page, label=f"Open {title}")
 
 try:
     recommendations = api().recommendations()
