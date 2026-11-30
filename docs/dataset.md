@@ -27,8 +27,10 @@ Tables: `items` (with catalog names and an `is_demo` flag), `calendar`, `daily_s
 `inventory_positions`, plus the application tables `pipeline_runs`, `decisions` and `jobs`.
 See the ER diagram in [architecture.md](architecture.md#5-data-layer-and-persistence).
 
-* **Demo items.** The 12 SKUs below are flagged `is_demo` and are the default set for
-  "Run all" and `POST /jobs {"all_demo": true}`. Any other SKU can be analysed through the
+* **Demo items.** `data.n_items` (20) SKUs are flagged `is_demo` and are the default set
+  for "Run all" and `POST /jobs {"all_demo": true}`: the 12 curated profiles below (marked
+  `curated` in `data/reference/product_catalog.csv`) first, then a demand-profile mix. With
+  only the 12-item seed loaded, the demo set is those 12. Any other SKU can be analysed through the
   dashboard search, `POST /runs` or `scripts/run_pipeline.py --items`.
 * **History window.** `SQLiteRepository` serves the last `data.history_days` (730) per item
   from the `v_daily_sales` view, ending at the forecast origin 2016-05-22. The database keeps

@@ -8,17 +8,18 @@ and a SQLite data layer that the M5 CSVs are loaded into at initialisation.
 ```mermaid
 flowchart TB
     subgraph UI["Presentation - dashboard/"]
-        APP["Streamlit app<br/>Overview, Forecast, Risk, Inventory + What-if,<br/>Critic + Decision, Agent Trace, Metrics"]
+        APP["Streamlit app<br/>Home, Review & Approval (inbox, copilot, decision),<br/>Item Analysis (Forecast / Risk / Inventory + What-if),<br/>Execution Trace, Orchestrate, Insights, AI Settings"]
         CL["api_client.py (httpx)"]
     end
     subgraph API["API layer - src/api/"]
-        RT["FastAPI routers<br/>system, items, inventory, forecasts, runs,<br/>jobs, recommendations, decisions, evaluation"]
+        RT["FastAPI routers<br/>system, items, inventory, forecasts, runs,<br/>jobs, recommendations, decisions, evaluation, copilot"]
     end
     subgraph SVC["Services - src/services/"]
         PS["PipelineService<br/>(lock: one in-process agent run at a time)"]
         JS["JobService<br/>(single job thread; batches fan out<br/>to PipelinePool worker processes)"]
         DS["DecisionService"]
         ES["EvaluationService"]
+        CP["PlannerCopilot<br/>(one grounded tool call:<br/>explain / what_if / list)"]
     end
     subgraph ORCH["Orchestration - src/orchestration/"]
         RUN["PipelineRunner"] --> G["LangGraph StateGraphs<br/>pipeline / forecast / what-if"]
@@ -28,7 +29,7 @@ flowchart TB
         FA["Forecast Agent"]
         RA["Risk & Uncertainty Agent"]
         IA["Inventory Planning Agent"]
-        CA["Critic Agent<br/>13 ValidationRules"]
+        CA["Critic Agent<br/>14 ValidationRules"]
         LLM["LLMClient<br/>OpenRouter / Cohere / Template"]
     end
     subgraph DOM["Domain - src/models, src/inventory, src/evaluation"]
@@ -47,7 +48,9 @@ flowchart TB
     SEED["12-item parquet seed"] --> LD
 
     APP --> CL -->|HTTP JSON| RT
-    RT --> PS & JS & DS & ES
+    RT --> PS & JS & DS & ES & CP
+    CP --> PS
+    CP --> LLM
     JS --> PS --> RUN
     G --> FA & RA & IA & CA
     FA --> M
@@ -178,7 +181,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor P as Planner
-    participant UI as Inventory page
+    participant UI as Item Analysis (Inventory tab) or Copilot
     participant A as FastAPI
     participant S as PipelineService
     participant W as What-if graph
@@ -274,7 +277,7 @@ erDiagram
 
 * The `v_daily_sales` view joins `daily_sales`, `items`, `calendar` and `prices` back into
   the long `SALES_COLUMNS` frame the pipeline has always used. `SQLiteRepository` serves the
-  last `history_days` (730) of that view per item, so for the 12 demo items the agents see
+  last `history_days` (730) of that view per item, so for the 12 seed items the agents see
   exactly the frames the parquet subset produced. A regression test enforces this.
 * Prices are stored as **price spells**: consecutive days with the same price compress to
   one row (5,570 rows instead of about 2.8M). M5 prices change weekly, but spells also
@@ -287,10 +290,10 @@ erDiagram
 
 | Artifact | Producer | Format |
 |---|---|---|
-| `data/db/stockpilot.db` | `init_db`, RunStore, DecisionStore, JobStore | SQLite (gitignored, rebuilt from the CSVs) |
+| `data/db/stockpilot.db` | `init_db`, RunStore, SQLDecisionStore, JobStore | SQLite (gitignored, rebuilt from the CSVs) |
 | `data/processed/*.parquet` | `scripts/build_subset.py` | 12-item seed used when `data/raw` is absent |
-| `data/simulated/inventory_params.csv` | seeded simulator | Demo-item inventory seed |
-| `outputs/traces/{run_id}.json` | `save_trace` | Agent trace export per run |
+| `data/simulated/inventory_params.csv` | seeded simulator | Inventory parameters for every SKU (loading a subset merges into it, never truncates) |
+| `outputs/traces/{run_id}.json` | `save_trace` / `save_failed_trace` | Agent trace export per run (failed runs end with an `error` step) |
 | `outputs/logs/app.jsonl` | structlog | Structured JSON logs |
 | `outputs/evaluation/*` | `scripts/run_evaluation.py` | Summary JSON and CSVs (served by `/evaluation/*`) |
 
@@ -304,8 +307,13 @@ erDiagram
 | One item fails inside a job | The job continues; it ends `partial` with the error listed |
 | ARIMA unstable or explosive | Sanity check, then enforced stationarity, then fallback orders; the model is excluded if still implausible |
 | Prophet fails | The Forecast Agent continues with the remaining models |
-| Critic finds a fixable forecast issue | One bounded revision loop (ensemble or alternative model) |
+| Critic finds a fixable forecast issue | One bounded revision loop (ensemble or alternative model); the Forecast Agent declines an ensemble request that backtests >5% worse |
+| No scorable backtest (e.g. long zero-sales streak) | Inventory uses σ = √mean demand; the `no_backtest_data` rule escalates to human review |
+| A graph node raises | The partial trace plus an `error` step is saved, then the error propagates (the job marks the item failed) |
 | Critic finds a critical or escalating issue | `NEEDS_HUMAN_REVIEW`, highlighted in the UI |
 | LLM unavailable, rate-limited or ungrounded | Secondary provider, then deterministic template |
+| LLM explanation omits or contradicts the action / quantity | Rejected by `check_decision_consistency`; template used |
+| Copilot reply is not a valid plan | Keyword router picks the tool instead |
 | Unknown what-if override | 422 before any agent runs, shown as a UI error |
 | Invalid planner decision | 400 with a plain-language message, shown in the decision form |
+| Second decision on the same run | 409; the form is locked and shows the existing decision |

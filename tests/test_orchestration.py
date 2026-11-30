@@ -12,8 +12,8 @@ from src.agents.schemas import PipelineResult, RevisionHint, Verdict
 from src.orchestration.decisions import (
     DEFAULT_APPROVAL_REASON,
     Decision,
-    DecisionStore,
     DecisionType,
+    build_decision,
 )
 from src.orchestration.graph import pipeline_mermaid
 from src.orchestration.runner import PipelineRunner, load_latest_results
@@ -89,17 +89,12 @@ def test_mermaid_export(runner) -> None:
         assert node in mermaid
 
 
-def test_decision_store(tmp_path, result) -> None:
-    store = DecisionStore(tmp_path / "decisions.jsonl")
-    approved = store.record(result, DecisionType.APPROVED, "looks right")
-    assert approved.final_qty == result.critic.recommendation.quantity
-    new_qty = result.critic.recommendation.quantity + 6
-    modified = store.record(result, DecisionType.MODIFIED, "supplier cap", final_qty=new_qty)
-    assert modified.final_qty == new_qty
-    rejected = store.record(result, DecisionType.REJECTED, "promo cancelled")
-    assert rejected.final_qty == 0
-    assert len(store.load()) == 3
-    assert store.latest_by_item()[result.item_id].decision == DecisionType.REJECTED
+def test_build_decision_quantities(result) -> None:
+    qty = result.critic.recommendation.quantity
+    assert build_decision(result, DecisionType.APPROVED, "looks right").final_qty == qty
+    modified = build_decision(result, DecisionType.MODIFIED, "supplier cap", final_qty=qty + 6)
+    assert modified.final_qty == qty + 6
+    assert build_decision(result, DecisionType.REJECTED, "promo cancelled").final_qty == 0
 
 
 def test_decision_validation() -> None:
@@ -111,21 +106,18 @@ def test_decision_validation() -> None:
                  verdict="APPROVED", decision=DecisionType.REJECTED, final_qty=0, reason="")
 
 
-def test_approval_without_reason_uses_default(tmp_path, result) -> None:
-    store = DecisionStore(tmp_path / "decisions.jsonl")
-    approved = store.record(result, DecisionType.APPROVED, "  ")
+def test_approval_without_reason_uses_default(result) -> None:
+    approved = build_decision(result, DecisionType.APPROVED, "  ")
     assert approved.reason == DEFAULT_APPROVAL_REASON
 
 
-def test_decision_store_raises_plain_messages(tmp_path, result) -> None:
-    store = DecisionStore(tmp_path / "decisions.jsonl")
+def test_build_decision_raises_plain_messages(result) -> None:
     with pytest.raises(ValueError, match="Please give a reason") as exc:
-        store.record(result, DecisionType.REJECTED, "")
+        build_decision(result, DecisionType.REJECTED, "")
     assert "pydantic" not in str(exc.value)
     with pytest.raises(ValueError, match="equals the recommendation"):
-        store.record(result, DecisionType.MODIFIED, "same qty",
-                     final_qty=result.critic.recommendation.quantity)
-    assert store.load() == []
+        build_decision(result, DecisionType.MODIFIED, "same qty",
+                       final_qty=result.critic.recommendation.quantity)
 
 
 def test_failed_node_saves_partial_trace(settings, repository, monkeypatch) -> None:

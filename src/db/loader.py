@@ -368,10 +368,6 @@ def read_meta(engine: Engine) -> dict[str, str]:
         return {row.key: row.value for row in conn.execute(select(meta))}
 
 
-def is_loaded(engine: Engine) -> bool:
-    """Whether the data tables have been populated."""
-    return bool(read_meta(engine).get("source"))
-
 
 def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = False,
             engine: Engine | None = None, dataset: SalesDataset | None = None) -> LoadReport:

@@ -133,7 +133,7 @@ leave every number unchanged; they are configured in the `performance` section o
 * The ARIMA fit from order selection is reused as the final model, and parameter standard
   errors (never used) are skipped.
 * Batches of 4 or more items run in worker processes, up to 4 by default
-  (`STOCKPILOT_MAX_WORKERS`, 1 = sequential). The 12 demo items take about 10 s instead of
+  (`STOCKPILOT_MAX_WORKERS`, 1 = sequential). The 12 seed items take about 10 s instead of
   about 30 s. If workers cannot start, the batch runs in-process.
 * Model runs are cached per item, so Critic revisions and re-runs on unchanged data skip
   refitting.

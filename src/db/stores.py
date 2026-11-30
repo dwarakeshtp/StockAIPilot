@@ -95,7 +95,7 @@ class RunStore:
 
 
 class SQLDecisionStore:
-    """Planner decisions in the ``decisions`` table (same API as the JSONL store)."""
+    """Planner decisions in the ``decisions`` table."""
 
     def __init__(self, engine: Engine) -> None:
         self.engine = engine

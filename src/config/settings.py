@@ -177,11 +177,6 @@ class OutputSettings(BaseModel):
         """Directory holding evaluation artefacts."""
         return self.root / "evaluation"
 
-    @property
-    def decisions_file(self) -> Path:
-        """JSONL file with human approval decisions."""
-        return self.root / "decisions.jsonl"
-
 
 SQLITE_PREFIX = "sqlite:///"
 

@@ -28,9 +28,12 @@ recommendations that are both **better** and **explainable**.
 * **LLM.** Free OpenRouter models or Cohere, configurable via `.env` with a provider
   fallback. The LLM only writes explanations, and a grounding check rejects any number not
   present in the agent facts.
-* **UI.** Streamlit with 7 pages: forecast and risk visuals, recommendations, what-if
-  analysis, Critic verdicts, Approve / Modify / Reject with an audit log, agent traces and
-  performance metrics.
+* **UI.** Streamlit with 7 pages: an approval inbox with Critic verdicts, Approve / Modify /
+  Reject with an audit log, Item Analysis tabs (forecast, risk, inventory with what-if),
+  agent traces and performance metrics.
+* **Planner Copilot.** A router agent answers planner questions ("why", "what if lead time
+  is 10 days", "which high-risk items are pending") with one tool call on the stored
+  results; answers pass the same grounding and action/quantity checks as the Critic.
 
 ## 3. Quantitative results
 
@@ -85,7 +88,7 @@ results are directional.
 | Rule coverage (recall on designed scenarios) | 100% |
 | Detection precision (excluding accepted side effects) / strict | 100% / 69% |
 | Verdict accuracy | 100% |
-| Grounding pass rate | 100% |
+| Grounding pass rate | 91% |
 | Recall using only the Risk Agent's signals | 18% |
 
 The same team wrote the Critic rules and these scenarios, and each scenario targets a known
@@ -102,11 +105,11 @@ order arrives) are raised only by the Critic.
 | Criterion | How it is met | Evidence |
 |---|---|---|
 | Every number is traceable | Numbers come from deterministic code. The LLM text is checked against facts (grounding), with a template fallback | `grounding.py`, `grounding_passed` on every result |
-| Why this model? | Backtest metrics per model, skill vs naive, agreement | Forecast page, metrics table |
-| Why this quantity? | SS, ROP, inventory position and formula inputs shown; projection chart | Inventory page |
-| Why should I trust or doubt it? | Confidence components, anomalies, data-quality score, Critic issues with severity | Risk and Critic pages |
-| What happened inside? | Per-node trace with inputs, outputs, reasoning, LLM provider and timing | Agent Trace page, `outputs/traces/*.json` |
-| What if assumptions change? | What-if recomputation, re-validated by the Critic | Inventory page |
+| Why this model? | Backtest metrics per model, skill vs naive, agreement | Item Analysis > Forecast, metrics table |
+| Why this quantity? | SS, ROP, inventory position and formula inputs shown; projection chart | Item Analysis > Inventory |
+| Why should I trust or doubt it? | Confidence components, anomalies, data-quality score, Critic issues with severity | Item Analysis > Risk, Review & Approval |
+| What happened inside? | Per-node trace with inputs, outputs, reasoning, LLM provider and timing | Execution Trace page, `outputs/traces/*.json` |
+| What if assumptions change? | What-if recomputation, re-validated by the Critic | Item Analysis > Inventory, Planner Copilot |
 
 Limitations: template explanations are accurate but repetitive. LLM explanations read
 better but depend on free-tier availability; the fallback keeps the system working.

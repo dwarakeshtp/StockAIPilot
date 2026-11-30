@@ -10,16 +10,15 @@ import pandas as pd
 
 from src.agents.inventory_agent import SUPPORTED_OVERRIDES
 from src.agents.llm_client import LLMClient
-from src.agents.schemas import InventoryAction, PipelineResult
+from src.agents.schemas import PipelineResult
 from src.config.settings import Settings
 from src.data.cleaning import clean_item_sales
 from src.db.repository import SQLiteRepository
-from src.db.stores import RUN_KIND_PIPELINE, RUN_KIND_WHAT_IF, RunStore, SQLDecisionStore
+from src.db.stores import RUN_KIND_PIPELINE, RunStore, SQLDecisionStore
 from src.orchestration.decisions import DecisionType
 from src.orchestration.parallel import ItemCallback
 from src.orchestration.runner import PipelineRunner
 
-ORDER_ACTIONS = {InventoryAction.REORDER, InventoryAction.EXPEDITE}
 T = TypeVar("T")
 
 
@@ -164,10 +163,6 @@ class PipelineService:
         result = self._locked(lambda: self.runner.what_if(base, overrides))
         self.run_store.save(result)
         return result
-
-    def latest_what_if(self, item_id: str) -> PipelineResult | None:
-        """Most recent what-if re-plan of an item."""
-        return self.latest([item_id], kind=RUN_KIND_WHAT_IF).get(item_id)
 
     def recommendations(self, item_ids: list[str] | None = None) -> list[dict[str, Any]]:
         """Flat recommendation rows (latest run + product + latest decision)."""

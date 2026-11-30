@@ -21,15 +21,6 @@ def _metric_card(label: str, value: str, helper: str, accent: str) -> None:
     )
 
 
-def _reasoning_line(index: int, text: str) -> None:
-    safe = html.escape(str(text))
-    st.markdown(
-        f'<div class="fc-reason"><span class="fc-reason-number">{index:02d}</span>'
-        f'<div class="fc-reason-text">{safe}</div></div>',
-        unsafe_allow_html=True,
-    )
-
-
 # Page styles
 st.markdown("""
 <style>

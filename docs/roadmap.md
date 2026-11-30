@@ -11,8 +11,8 @@ Every phase ended with a re-evaluation on the real M5 subset before moving on.
 | 5. Inventory Agent | SS / ROP / ROQ, stockout probability, projection, overrides | `src/inventory`, `inventory_agent.py` | EXPEDITE, REORDER and HOLD all occur; quantities respect pack and MOQ | Done |
 | 6. Critic Agent | 14 rules, verdicts, revision request, grounded LLM explanation | `validation_rules.py`, `critic_agent.py`, `llm_client.py`, `grounding.py` | Catches the stockout before an open order on FOODS_3_090 and requests an ensemble for FOODS_3_519 | Done |
 | 7. LangGraph | State graph, Critic revision loop, what-if graph, traces, runner, decisions | `src/orchestration` | 12 items end to end in about 25 s; traces saved | Done |
-| 8. Streamlit | 7 pages, what-if, Approve / Modify / Reject, PO download | `dashboard/` | Headless AppTest renders every page; what-if and decisions verified | Done |
-| 9. Evaluation and docs | Hold-out, inventory simulation, Critic scenarios, report, docs, notebooks | `src/evaluation/*`, `scripts/run_evaluation.py`, `docs/` | See [evaluation_report.md](evaluation_report.md) | Done |
+| 8. Streamlit | 7 pages (approval inbox, Item Analysis tabs, Planner Copilot), what-if, Approve / Modify / Reject, PO download | `dashboard/` | Headless AppTest renders every page; what-if and decisions verified | Done |
+| 9. Evaluation and docs | Rolling-origin hold-out, inventory simulation with total cost, Critic rule coverage test, report, docs, notebooks | `src/evaluation/*`, `scripts/run_evaluation.py`, `docs/` | See [evaluation_report.md](evaluation_report.md) | Done |
 
 ## Possible next steps
 
@@ -22,7 +22,7 @@ Every phase ended with a re-evaluation on the real M5 subset before moving on.
 3. **Weather and demand shocks.** External regressors (NOAA) and promo calendars.
 4. **Real inventory feed.** Replace the simulated parameters with an ERP or WMS export (same
    schema).
-5. **Learning from decisions.** Use `outputs/decisions.jsonl` (Modify and Reject reasons)
+5. **Learning from decisions.** Use the `decisions` table (Modify and Reject reasons)
    to tune service levels and Critic thresholds.
 6. **Deployment.** Streamlit Community Cloud with `st.secrets` for the LLM keys, and
    scheduled nightly runs.

@@ -32,3 +32,6 @@ outputs/decisions.jsonl
 .ipynb_checkpoints/
 outputs/evaluation/scenario_runs/
 outputs/evaluation/holdout_runs/
+
+# Personal editor settings
+.vscode/

@@ -71,13 +71,6 @@ class SQLiteRepository:
                 "Run `python scripts/init_db.py`.")
         return entries
 
-    def clear_cache(self) -> None:
-        """Forget cached slices (call after reloading the data tables)."""
-        with self._lock:
-            self._sales_cache.clear()
-            for name in ("meta", "item_ids", "future_calendar", "history_window"):
-                self.__dict__.pop(name, None)
-
     @property
     def source(self) -> str:
         """``sqlite:<loader source>``, e.g. ``sqlite:m5_raw``."""

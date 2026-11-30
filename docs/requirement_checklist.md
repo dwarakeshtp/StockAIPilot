@@ -65,16 +65,17 @@ Status of each requirement, with where it is implemented or evidenced.
 - [x] Minimum 3 agents - 4 agents
 - [x] Agent communication workflow - LangGraph with the Critic revision loop (`src/orchestration/graph.py`)
 - [x] Agent reasoning logs - `outputs/traces/*.json`, `outputs/logs/app.jsonl`
-- [x] Agent output persistence - `outputs/runs/latest.json`, `outputs/decisions.jsonl`
+- [x] Agent output persistence - SQLite `pipeline_runs`, `decisions` and `jobs` tables (`data/db/stockpilot.db`)
 
 ---
 
 ## Dashboard Requirements
 
-- [x] Forecast visualization - Forecast page
-- [x] Inventory recommendation view - Overview and Inventory pages (plus what-if)
-- [x] Agent trace view - Agent Trace page
-- [x] Performance metrics page - Performance Metrics page
+- [x] Forecast visualization - Item Analysis > Forecast tab
+- [x] Inventory recommendation view - Home, Review & Approval (inbox) and Item Analysis > Inventory tab (plus what-if)
+- [x] Agent trace view - Execution Trace page
+- [x] Performance metrics page - Insights page
+- [x] Planner Copilot - grounded Q&A with tool calls on Home and Review & Approval
 
 ---
 
@@ -82,9 +83,9 @@ Status of each requirement, with where it is implemented or evidenced.
 
 ### Quantitative
 
-- [x] Forecast accuracy - [evaluation_report.md](evaluation_report.md) section 1
-- [x] Inventory KPI improvement - section 2 (fill rate, inventory, lost sales)
-- [x] Stockout reduction simulation - section 2 (8 vs 51 stockout days)
+- [x] Forecast accuracy - [evaluation_report.md](evaluation_report.md) section 1 (rolling-origin hold-out)
+- [x] Inventory KPI improvement - section 3 (fill rate, inventory, lost sales, total cost)
+- [x] Stockout reduction simulation - section 3 (9 vs 75 stockout days)
 
 ### Qualitative
 
