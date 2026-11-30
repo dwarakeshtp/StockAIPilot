@@ -117,15 +117,33 @@ def anomaly_figure(history: pd.DataFrame, result: PipelineResult, days: int = 12
 
 
 def confidence_gauge(score: float) -> go.Figure:
-    """Gauge of the 0-100 confidence score with risk bands."""
+    """Gauge of the 0-100 confidence score: coloured bar, soft risk bands, band label."""
+    bands = [(0, 45, "Low", "#dc454f", "#fdecee"),
+             (45, 70, "Moderate", "#c57b13", "#fdf3e3"),
+             (70, 100, "High", "#159b62", "#e6f6ee")]
+    label, color = next((name, c) for lo, hi, name, c, _ in bands if score < hi or hi == 100)
     fig = go.Figure(go.Indicator(
-        mode="gauge+number", value=score, number={"suffix": "/100"},
-        gauge={"axis": {"range": [0, 100]}, "bar": {"color": "#333"},
-               "steps": [{"range": [0, 45], "color": "#F8D0CC"},
-                         {"range": [45, 70], "color": "#FCE6C3"},
-                         {"range": [70, 100], "color": "#CDEBD3"}]}))
-    fig.update_layout(height=230, margin={"l": 20, "r": 20, "t": 30, "b": 10},
-                      title="Forecast confidence")
+        mode="gauge+number", value=score, domain={"x": [0, 1], "y": [0.12, 1]},
+        number={"suffix": "<span style='font-size:.45em;color:#8491a3'> /100</span>",
+                "valueformat": ".0f", "font": {"size": 46, "color": "#111c31",
+                                               "family": "Inter, Arial"}},
+        gauge={
+            "shape": "angular",
+            "axis": {"range": [0, 100], "tickvals": [0, 45, 70, 100], "tickwidth": 0,
+                     "ticklen": 0, "tickfont": {"size": 11, "color": "#8491a3"}},
+            "bar": {"color": color, "thickness": 0.42},
+            "bgcolor": "#f1f4f9", "borderwidth": 0,
+            "steps": [{"range": [lo, hi], "color": tint} for lo, hi, _, _, tint in bands],
+            "threshold": {"line": {"color": color, "width": 3}, "thickness": 0.9,
+                          "value": score},
+        }))
+    fig.add_annotation(
+        x=0.5, y=0.02, xref="paper", yref="paper", showarrow=False,
+        text=f"<b>{label} confidence</b>", font={"size": 13, "color": color},
+        bgcolor="rgba(255,255,255,0)",
+    )
+    fig.update_layout(height=250, margin={"l": 28, "r": 28, "t": 18, "b": 8},
+                      paper_bgcolor="rgba(0,0,0,0)", font={"family": "Inter, Arial"})
     return fig
 
 
