@@ -56,6 +56,7 @@ st.markdown("""
   display:flex; align-items:center; gap:13px; padding:15px 16px;
   background:#fff !important; border:1px solid #e2e8f0; border-top:3px solid var(--c);
   border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.045);
+  margin-bottom:22px;
 }
 .sp-kpi-icon {
   width:44px; height:44px; border-radius:12px; display:flex; background:var(--soft);
@@ -65,21 +66,21 @@ st.markdown("""
 .sp-kpi-value { color:#111c31; font-size:1.48rem; font-weight:900; line-height:1.22; margin-top:2px; }
 .sp-kpi-foot { color:#7a8aa0; font-size:.69rem; font-weight:650; margin-top:2px; }
 .sp-step-card {
-  position:relative; box-sizing:border-box; width:100%; min-height:92px; height:100%;
-  display:flex; align-items:center; gap:13px; padding:14px 16px;
-  background:#fff !important; border:1px solid #e2e8f0; border-top:3px solid var(--c);
-  border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.04);
+  position:relative; box-sizing:border-box; width:100%; height:100%;
+  display:flex; align-items:center; gap:11px; padding:10px 14px; margin:14px 0 22px;
+  background:#fff !important; border:1px solid #e2e8f0; border-left:3px solid var(--c);
+  border-radius:12px; box-shadow:0 2px 8px rgba(18,40,75,.03);
 }
 .sp-step-badge {
-  position:absolute; top:10px; right:12px; padding:2px 8px; border-radius:999px;
+  margin-left:auto; padding:2px 8px; border-radius:999px;
   background:var(--soft); color:var(--c); font-size:.6rem; font-weight:900;
 }
 .sp-step-icon {
-  width:44px; height:44px; border-radius:12px; background:var(--soft);
-  display:flex; align-items:center; justify-content:center; font-size:1.25rem; flex:0 0 44px;
+  width:34px; height:34px; border-radius:10px; background:var(--soft);
+  display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex:0 0 34px;
 }
-.sp-step-title { color:#142238; font-size:.88rem; font-weight:850; padding-right:30px; }
-.sp-step-sub { color:#52647b; font-size:.74rem; margin-top:3px; }
+.sp-step-title { color:#142238; font-size:.82rem; font-weight:850; }
+.sp-step-sub { color:#64748b; font-size:.71rem; margin-top:1px; }
 .sp-assistant-note {
   background:#f1efff; border:1px solid #ded6ff; border-radius:11px;
   color:#29345d; font-size:.77rem; line-height:1.5;
@@ -418,15 +419,15 @@ steps = [
     ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️"),
     ("Monitor & Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊"),
 ]
-step_columns = st.columns(3, gap="small")
+step_columns = st.columns(3, gap="medium")
 for number, (col, (title, subtitle, bg, fg, symbol)) in enumerate(
         zip(step_columns, steps, strict=True), 1):
     col.markdown(
         f'<div class="sp-step-card" style="--c:{fg};--soft:{bg}">'
-        f'<span class="sp-step-badge">0{number}</span>'
         f'<div class="sp-step-icon">{symbol}</div><div>'
         f'<div class="sp-step-title">{title}</div>'
-        f'<div class="sp-step-sub">{subtitle}</div></div></div>',
+        f'<div class="sp-step-sub">{subtitle}</div></div>'
+        f'<span class="sp-step-badge">0{number}</span></div>',
         unsafe_allow_html=True,
     )
 
@@ -462,7 +463,7 @@ except (ApiError, TypeError, ValueError, KeyError):
     portfolio_wape = None
 
 
-kpi_columns = st.columns(4, gap="small")
+kpi_columns = st.columns(4, gap="medium")
 kpi_items = [
     ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "📦", BLUE, "#EAF1FF"),
     ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "🚨", RED, "#FFECEF"),
