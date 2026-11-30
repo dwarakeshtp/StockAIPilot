@@ -166,7 +166,10 @@ frequent orders. Stock levels and costs are simulated.
 
 [Architecture](docs/architecture.md) · [API](docs/api.md) · [Dataset](docs/dataset.md) ·
 [Evaluation](docs/evaluation_report.md) · [Final report](docs/final_report.md) ·
-[Demo script](docs/demo_script.md) · [Requirements](docs/requirement_checklist.md)
+[Demo script](docs/demo_script.md) · [Requirements](docs/requirement_checklist.md) ·
+[Capstone report (PDF)](docs/report/StockPilot_AI_Final_Report.pdf) ·
+[Presentation (PDF)](docs/presentation/StockPilot_AI_Presentation.pdf) ·
+[Presentation (PowerPoint)](docs/presentation/StockPilot_AI_Presentation.pptx)
 
 ## ⚠️ Limitations
 
