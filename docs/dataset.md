@@ -39,8 +39,8 @@ up for readability.
   doesn't mean zero demand.
 * Each product gets a **data-quality score** (0-1); below 0.8 the Critic warns about it.
 
-Features used by the models: day of week, month, events, SNAP days, price changes and
-recent sales averages.
+What the models use: ARIMA uses past daily sales with a weekly seasonal term. Prophet adds
+yearly seasonality, M5 events as holidays, and SNAP days and price changes as extra inputs.
 
 ## How data is split
 

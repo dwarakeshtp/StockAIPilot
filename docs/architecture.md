@@ -47,9 +47,10 @@ flowchart LR
 
 ### Forecast Agent
 
-Fits **ARIMA**, **Prophet** and a **seasonal-naive** baseline, scores each on a rolling
-backtest (4 folds × 7 days; MAE, RMSE, MAPE, WAPE) and picks the lowest MAE. It returns a
-7-day forecast with an 80% interval. If the Critic asks it to switch to the ensemble, it
+Scores **ARIMA** and **Prophet** on a rolling backtest (4 folds × 7 days; MAE, RMSE, MAPE,
+WAPE) and keeps the one with the lower MAE. A **seasonal-naive** model is backtested too, but
+only as a yardstick for forecast skill; it is never selected. It returns a 7-day forecast with
+an 80% interval. If the Critic asks it to switch to the ensemble, it
 agrees only when the ensemble backtests no more than 5% worse.
 
 ### Risk & Uncertainty Agent
@@ -61,8 +62,8 @@ confidence = 100 × (0.4 accuracy + 0.3 interval precision + 0.2 model agreement
                     + 0.1 data quality) − 5 per recent anomaly (max 15)
 ```
 
-Below 45 is HIGH risk, 70 or above is LOW. A recent demand spike or drop raises the risk one
-level. Risk inflates safety stock: ×1.0 (LOW), ×1.2 (MEDIUM), ×1.4 (HIGH).
+Below 45 is HIGH risk, 70 or above is LOW. A recent demand spike or drop, or a forecast well
+above recent demand, raises the risk one level. Risk inflates safety stock: ×1.0 (LOW), ×1.2 (MEDIUM), ×1.4 (HIGH).
 
 ### Inventory Planning Agent
 

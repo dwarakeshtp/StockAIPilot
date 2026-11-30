@@ -23,7 +23,7 @@ so a store planner only has to make the final call.**
 
 | | |
 |---|---|
-| 📈 **Forecast** | Picks the best model (ARIMA, Prophet or an ensemble) and forecasts the next 7 days |
+| 📈 **Forecast** | Backtests ARIMA and Prophet, keeps the more accurate one and forecasts the next 7 days |
 | 🛡️ **Risk** | Scores how far to trust that forecast: 0-100 confidence, LOW / MEDIUM / HIGH risk |
 | 📦 **Inventory** | Turns it into an order: safety stock, reorder point, **HOLD · REORDER · EXPEDITE** |
 | 🧐 **Critic** | Runs 14 checks, sends the forecast back once if needed, or escalates to a human |
@@ -143,6 +143,7 @@ ruff check src tests scripts dashboard               # lint
 | ✅ **Review & Approval** | Work through the approval inbox (riskiest first), read the Critic's findings, decide |
 | 🔍 **Item Analysis** | Dig into forecast, risk and inventory; try what-if scenarios |
 | 🧭 **Execution Trace** | Follow every agent step, inputs, outputs and reasoning |
+| 🎛️ **Orchestrate** | Choose products, run the agents and watch each one's status |
 | 📊 **Insights** · ⚙️ **AI Settings** | Evaluation results · the backend's live settings |
 
 ## 📊 Results
