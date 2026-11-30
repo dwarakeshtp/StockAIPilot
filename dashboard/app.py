@@ -186,7 +186,16 @@ button:is([kind="primary"],[kind="primaryFormSubmit"]):disabled{background:#e8ee
 button:is([kind="primary"],[kind="primaryFormSubmit"]):disabled p{color:#5b6f8a!important;}
 button:is([kind="secondary"],[kind="secondaryFormSubmit"]) p{color:var(--sp-ink)!important;}
 [data-testid="stSidebar"] .stButton button p{color:#eef4fb!important;}
-[data-testid="stTabs"] button[aria-selected="true"]{color:var(--sp-blue);border-bottom-color:var(--sp-blue);}
+/* Tabs as a pill segmented control (Streamlit 1.67 react-aria tabs) */
+[data-testid="stTabs"] [role="tablist"]{gap:4px;background:#fff;border:1px solid var(--sp-border)!important;border-radius:13px;padding:5px;width:fit-content;max-width:100%;box-shadow:0 3px 12px rgba(18,40,75,.05);margin-bottom:.6rem;}
+[data-testid="stTabs"] [role="tablist"]::before,[data-testid="stTabs"] [role="tablist"]::after,[data-testid="stTabs"] .react-aria-SelectionIndicator{display:none!important;}
+[data-testid="stTabs"] [data-testid="stTab"]{height:auto;padding:8px 18px;border-radius:9px;background:transparent;border:0!important;cursor:pointer;transition:background .15s,box-shadow .15s;}
+[data-testid="stTabs"] [data-testid="stTab"] p{color:var(--sp-muted);font-weight:650;font-size:.9rem;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover{background:#f1f5fc;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover p{color:var(--sp-ink);}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"]{background:var(--sp-blue);box-shadow:0 3px 10px rgba(40,111,240,.25);}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"]:hover{background:#1d5bd0;}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] p{color:#fff!important;font-weight:750;}
 [data-testid="stAlert"]{border-radius:12px;}
 
 /* StockPilot AI brand lockup */

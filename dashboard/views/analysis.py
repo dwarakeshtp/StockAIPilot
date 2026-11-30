@@ -10,8 +10,9 @@ import streamlit as st
 from dashboard.components.state import selected_result
 
 SECTIONS = Path(__file__).resolve().parents[1] / "sections"
-TABS = (("Forecast", "forecast"), ("Risk & uncertainty", "risk"),
-        ("Inventory & what-if", "inventory"))
+TABS = ((":material/show_chart: Forecast", "forecast"),
+        (":material/shield: Risk & uncertainty", "risk"),
+        (":material/inventory_2: Inventory & what-if", "inventory"))
 
 if selected_result() is None:
     st.info("No agent results for this item yet. Use **Run item** or **Run all** in the sidebar.")
