@@ -13,6 +13,8 @@ os.environ.setdefault("MPLCONFIGDIR", str(Path("/tmp") / "mpl"))
 
 import streamlit as st  # noqa: E402 - after the sys.path setup above
 
+from dashboard.components.cards import CARD_CSS  # noqa: E402
+
 BRAND_ICON_PATH = ROOT / "dashboard" / "assets" / "stockpilot_ai_icon.png"
 BRAND_ICON_DATA = base64.b64encode(BRAND_ICON_PATH.read_bytes()).decode("ascii")
 
@@ -225,6 +227,7 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 @media(max-width:950px){[data-testid="stMainBlockContainer"]{padding:.75rem}.sp-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
+st.markdown(f"<style>{CARD_CSS}</style>", unsafe_allow_html=True)
 
 # Three planner screens (Home inbox -> Review -> Item analysis) plus supporting pages.
 home = st.Page("views/overview.py", title="Home", icon=":material/dashboard:", default=True)

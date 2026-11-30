@@ -7,9 +7,20 @@ import html
 import pandas as pd
 import streamlit as st
 
+from dashboard.components.cards import narrative_card, reason_card
 from dashboard.components.charts import backtest_figure, forecast_figure
 from dashboard.components.formatting import pct
 from dashboard.components.state import get_future_actuals, get_history, get_product, selected_result
+
+
+def steps_list(model_name: str, revision_note: str, horizon: int) -> list[tuple[str, str]]:
+    """The four plain-language steps of forecast selection."""
+    return [
+        ("Historical demand", "The forecasting workflow uses the selected product's cleaned sales history as its input."),
+        ("Model backtesting", "Candidate models are compared across rolling validation folds. MAE, RMSE, MAPE and WAPE describe their prediction errors."),
+        ("Model selection", f"{model_name} is the selected model. {revision_note}."),
+        ("Demand prediction", f"The selected model generates {horizon} daily predictions, with lower and upper estimates forming the 80% prediction interval."),
+    ]
 
 
 def _metric_card(label: str, value: str, helper: str, accent: str) -> None:
@@ -44,12 +55,6 @@ st.markdown("""
 .fc-model-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;color:#2457a7;background:#edf4ff;border:1px solid #d9e7ff;font-size:.7rem;font-weight:800}
 .fc-insight{border:1px solid #dce8fb;background:linear-gradient(110deg,#f2f7ff 0%,#fbfdff 100%);border-radius:13px;padding:.8rem .95rem;color:#344861;font-size:.78rem;line-height:1.55;font-weight:550}
 .fc-insight strong{color:#173d76}
-.fc-reason-wrap{background:#fff;border:1px solid #e3eaf4;border-radius:12px;padding:9px 13px;margin-top:5px}
-.fc-reason-intro{font-size:.74rem;color:#64748b;line-height:1.4;margin:2px 0 6px}
-.fc-reason{display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid #edf1f6}
-.fc-reason:last-child{border-bottom:0}.fc-reason-number{display:flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;border-radius:6px;background:#eaf1ff;color:#286ff0;font-size:10px;font-weight:900}
-.fc-reason-text{font-size:.76rem;color:#344861;line-height:1.35;padding-top:2px}
-.fc-reason-summary{padding:7px 9px;background:#f3f7ff;border:1px solid #dce8fb;border-radius:9px;color:#344861;font-size:.74rem;line-height:1.4;margin-bottom:7px}
 div[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:.35rem .45rem;box-shadow:0 3px 12px rgba(18,40,75,.035)}
 div[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden;background:#fff}
 @media(max-width:800px){.fc-hero{align-items:flex-start;flex-direction:column}.fc-heading{font-size:1.5rem}}
@@ -136,39 +141,18 @@ st.dataframe(daily,hide_index=True,use_container_width=True)
 # Clear, compact explanation of the forecast selection process.
 st.markdown("")
 with st.expander("How the AI arrived at this forecast", expanded=False):
-    st.markdown("**Forecast selection, in plain language**")
-    st.markdown(
-        '<div class="fc-reason-summary">The system evaluates candidate forecasting models against '
-        'held-out historical periods, selects the model with the strongest validation performance, '
-        'then uses it to estimate demand for the next forecast horizon.</div>',
-        unsafe_allow_html=True,
+    reason_card(
+        "Forecast selection, in plain language", steps_list(model_name, revision_note, fc.horizon),
+        intro="The system evaluates candidate forecasting models against held-out historical "
+              "periods, selects the model with the strongest validation performance, then uses "
+              "it to estimate demand for the next forecast horizon.",
     )
-    steps = [
-        ("Historical demand", "The forecasting workflow uses the selected product's cleaned sales history as its input."),
-        ("Model backtesting", "Candidate models are compared across rolling validation folds. MAE, RMSE, MAPE and WAPE describe their prediction errors."),
-        ("Model selection", f"{model_name} is the selected model. {revision_note}."),
-        ("Demand prediction", f"The selected model generates {fc.horizon} daily predictions, with lower and upper estimates forming the 80% prediction interval."),
-    ]
-    rows = "".join(
-        f'<div class="fc-reason"><span class="fc-reason-number">{index:02d}</span>'
-        f'<div class="fc-reason-text"><b>{html.escape(label)}:</b> {html.escape(detail)}</div></div>'
-        for index, (label, detail) in enumerate(steps, 1)
-    )
-    st.markdown(f'<div class="fc-reason-wrap">{rows}</div>', unsafe_allow_html=True)
     if fc.reasoning:
-        st.markdown("**Additional agent notes**")
-        notes = "".join(
-            f'<div class="fc-reason"><span class="fc-reason-number">{index:02d}</span>'
-            f'<div class="fc-reason-text">{html.escape(str(step))}</div></div>'
-            for index, step in enumerate(fc.reasoning, 1)
-        )
-        st.markdown(f'<div class="fc-reason-wrap">{notes}</div>', unsafe_allow_html=True)
+        reason_card("Additional agent notes", fc.reasoning)
     if fc.revision_applied:
         hint = str(fc.revision_applied).replace("_", " ").title()
         st.info(f"Critic revision applied: {hint}", icon=":material/autorenew:")
     if fc.revision_declined:
         st.info(f"The Critic asked for the ensemble, but it backtested worse, so the agent "
                 f"kept {fc.model_used}.", icon=":material/do_not_disturb_on:")
-    if fc.narrative:
-        st.markdown("**Forecast narrative**")
-        st.write(fc.narrative)
+    narrative_card("Forecast narrative", fc.narrative)

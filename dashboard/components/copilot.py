@@ -5,6 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
+from dashboard.components.cards import reason_card
 from dashboard.components.state import api, product_label
 
 EXAMPLES = (
@@ -39,8 +40,8 @@ def _render_answer(entry: dict) -> None:
                    + (" · grounded" if entry.get("grounded", True) else " · LLM answer rejected"))
         if entry.get("steps"):
             with st.expander("How the copilot answered", expanded=False):
-                for step in entry["steps"]:
-                    st.markdown(f"- {step}")
+                reason_card("Copilot steps", entry["steps"],
+                            chips=[(f"Tool · {tool}", "")])
 
 
 def render_copilot(item_id: str | None, key: str, compact: bool = False) -> None:

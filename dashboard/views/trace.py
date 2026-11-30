@@ -9,6 +9,7 @@ from typing import Any
 
 import streamlit as st
 
+from dashboard.components.cards import reason_card
 from dashboard.components.charts import trace_timeline_figure
 from dashboard.components.state import get_product, selected_result, what_if_results
 
@@ -32,12 +33,10 @@ def _highlights(payload: dict[str, Any], limit: int = 4) -> list[tuple[str, str]
 
 
 def _render_preview(title: str, payload: dict[str, Any], icon: str) -> None:
-    st.markdown(f"**{icon} {title}**")
     if not payload:
-        st.caption("No summary fields were recorded.")
+        st.caption(f"{icon} {title}: no summary fields were recorded.")
         return
-    for label, value in _highlights(payload):
-        st.markdown(f"- **{label}:** {value}")
+    reason_card(f"{icon} {title}", _highlights(payload), bullets=True)
 
 
 def _history_files() -> list[Path]:
@@ -178,28 +177,25 @@ for entry in trace:
                 st.error(entry.error)
             if entry.reasoning:
                 with st.popover("View agent reasoning"):
-                    for line in entry.reasoning:
-                        st.markdown(f"- {line}")
+                    reason_card("Agent reasoning", entry.reasoning)
         elif view_mode == "Detailed":
             left, right = st.columns(2, gap="medium")
             with left:
-                st.markdown("**Input → received**")
                 if entry.input_summary:
-                    for key, value in entry.input_summary.items():
-                        st.markdown(f"- **{str(key).replace('_', ' ').title()}:** {_short(value, 350)}")
+                    reason_card("Input → received", [
+                        (str(key).replace("_", " ").title(), _short(value, 350))
+                        for key, value in entry.input_summary.items()], bullets=True)
                 else:
                     st.caption("No input summary recorded.")
             with right:
-                st.markdown("**Output → produced**")
                 if entry.output_summary:
-                    for key, value in entry.output_summary.items():
-                        st.markdown(f"- **{str(key).replace('_', ' ').title()}:** {_short(value, 350)}")
+                    reason_card("Output → produced", [
+                        (str(key).replace("_", " ").title(), _short(value, 350))
+                        for key, value in entry.output_summary.items()], bullets=True)
                 else:
                     st.caption("No output summary recorded.")
             if entry.reasoning:
-                st.markdown("**Agent reasoning**")
-                for line in entry.reasoning:
-                    st.markdown(f"- {line}")
+                reason_card("Agent reasoning", entry.reasoning)
             if entry.error:
                 st.error(entry.error)
         else:
@@ -213,9 +209,7 @@ for entry in trace:
                 st.markdown("**Output JSON**")
                 st.json(entry.output_summary, expanded=True)
             if entry.reasoning:
-                st.markdown("**Reasoning trace**")
-                for line in entry.reasoning:
-                    st.markdown(f"- {line}")
+                reason_card("Reasoning trace", entry.reasoning)
             if entry.error:
                 st.error(entry.error)
         st.caption(f"Started {entry.started_at} · Finished {entry.finished_at}")

@@ -7,6 +7,7 @@ import html
 import pandas as pd
 import streamlit as st
 
+from dashboard.components.cards import narrative_card, reason_card
 from dashboard.components.charts import anomaly_figure, components_figure, confidence_gauge
 from dashboard.components.state import get_history, get_product, require_result
 
@@ -23,9 +24,6 @@ st.markdown("""
 .ra-kpi{background:#fff;border:1px solid #e5eaf2;border-radius:14px;padding:.8rem .95rem;min-height:102px;box-shadow:0 3px 12px rgba(18,40,75,.04)}
 .ra-kpi-label{font-size:.7rem;color:#64748b;font-weight:750}.ra-kpi-value{font-size:1.35rem;color:#101b30;font-weight:900;margin-top:.45rem}.ra-kpi-help{font-size:.68rem;color:#8491a3;margin-top:2px}
 .ra-section{font-size:1rem;font-weight:850;color:#142238;margin:.4rem 0 .55rem}
-.ra-reason-summary{padding:7px 10px;background:#f2f7ff;border:1px solid #dce8fb;border-radius:9px;color:#344861;font-size:.74rem;line-height:1.4;margin:5px 0 7px}
-.ra-reason{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #edf1f6;color:#40536b;font-size:.75rem;line-height:1.35}
-.ra-reason:last-child{border:0}.ra-reason-list{margin:2px 0 5px}.ra-reason-num{width:21px;height:21px;min-width:21px;display:flex;align-items:center;justify-content:center;background:#eaf1ff;border-radius:7px;color:#286ff0;font-size:10px;font-weight:900}
 .ra-note{background:#f2f7ff;border:1px solid #dce8fb;border-radius:12px;padding:.8rem .9rem;color:#344861;font-size:.77rem;line-height:1.5}
 div[data-testid="stPlotlyChart"],div[data-testid="stDataFrame"]{background:#fff;border:1px solid #e5eaf2;border-radius:14px;padding:.35rem;box-shadow:0 3px 12px rgba(18,40,75,.035)}
 .ra-flag{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;background:#f6f8fc;margin:5px 0;color:#40536b;font-size:.76rem;font-weight:650}
@@ -97,22 +95,15 @@ with b:
     st.markdown('<div class="ra-section">Data quality</div>',unsafe_allow_html=True)
     st.markdown(f'<div class="ra-kpi"><div class="ra-kpi-label">DATA QUALITY SCORE</div><div class="ra-kpi-value">{dq.score:.0%}</div><div class="ra-kpi-help">Based on the input data quality checks</div></div>',unsafe_allow_html=True)
     if dq.issues:
-        for issue in dq.issues:
-            st.markdown(f"- **{html.escape(str(issue.severity))}** · {html.escape(str(issue.message))}")
+        reason_card("Data-quality issues",
+                    [(str(issue.severity), issue.message) for issue in dq.issues],
+                    variant="risk", chips=[(f"{len(dq.issues)} issue(s)", "")], bullets=True)
     else:
         st.caption("No data-quality issues reported.")
     st.markdown(f'<div class="ra-note">Recent 7-day demand is <b>{risk.recent_to_baseline_ratio:.2f}×</b> the prior 28-day baseline. Relative forecast interval width: <b>{risk.relative_interval_width:.2f}</b>.</div>',unsafe_allow_html=True)
 
 # Replace opaque raw bullet dump with a short, human-readable explanation.
 with st.expander("How the Risk Agent reached this assessment", expanded=False):
-    st.markdown("**Risk assessment, in plain language**")
-    st.markdown(
-        '<div class="ra-reason-summary">The Risk Agent checks how reliable the forecast appears, '
-        'how wide its uncertainty range is, whether demand has changed unusually, and whether the '
-        'underlying data has quality issues. These signals help determine the risk level and the '
-        'uncertainty adjustment used by inventory planning.</div>',
-        unsafe_allow_html=True,
-    )
     reason_steps = [
         ("Forecast reliability", f"Confidence score: {risk.confidence_score:.0f}/100. This summarizes the confidence signals recorded by the workflow."),
         ("Demand pattern", f"Recent 7-day demand is {risk.recent_to_baseline_ratio:.2f}× the prior 28-day baseline."),
@@ -121,20 +112,13 @@ with st.expander("How the Risk Agent reached this assessment", expanded=False):
         ("Data checks", f"Data-quality score: {result.data_quality.score:.0%}; {len(result.data_quality.issues)} issue(s) reported."),
         ("Final assessment", f"The Risk Agent assigned {risk.risk_level.value.lower()} risk based on the recorded signals."),
     ]
-    reason_rows = "".join(
-        f'<div class="ra-reason"><span class="ra-reason-num">{idx:02d}</span>'
-        f'<div><b>{html.escape(label)}:</b> {html.escape(detail)}</div></div>'
-        for idx, (label, detail) in enumerate(reason_steps, 1)
+    reason_card(
+        "Risk assessment, in plain language", reason_steps,
+        intro="The Risk Agent checks how reliable the forecast appears, how wide its uncertainty "
+              "range is, whether demand has changed unusually, and whether the underlying data "
+              "has quality issues. These signals set the risk level and the uncertainty "
+              "adjustment used by inventory planning.",
     )
-    st.markdown(f'<div class="ra-reason-list">{reason_rows}</div>', unsafe_allow_html=True)
     if risk.reasoning:
-        st.markdown("**Additional agent notes**")
-        notes = "".join(
-            f'<div class="ra-reason"><span class="ra-reason-num">•</span>'
-            f'<div>{html.escape(str(line))}</div></div>'
-            for line in risk.reasoning
-        )
-        st.markdown(f'<div class="ra-reason-list">{notes}</div>', unsafe_allow_html=True)
-    if risk.narrative:
-        st.markdown("**Risk narrative**")
-        st.write(risk.narrative)
+        reason_card("Additional agent notes", risk.reasoning, bullets=True)
+    narrative_card("Risk narrative", risk.narrative)

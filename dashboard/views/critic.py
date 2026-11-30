@@ -9,6 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
+from dashboard.components.cards import reason_card
 from dashboard.components.copilot import render_copilot
 from dashboard.components.formatting import (
     SEVERITY_ICONS,
@@ -27,31 +28,6 @@ from src.orchestration.decisions import DecisionType
 
 VERDICT_ORDER = {"NEEDS_HUMAN_REVIEW": 0, "APPROVED_WITH_WARNINGS": 1, "APPROVED": 2}
 BULK_REASON = "Approved from the inbox (Critic verdict allowed bulk approval)"
-
-
-def _rich(text: str) -> str:
-    """HTML-escape ``text`` but keep ``**bold**`` and ``code`` markdown."""
-    safe = html.escape(str(text).strip().removeprefix("- ").removeprefix("* "))
-    safe = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", safe)
-    return re.sub(r"`(.+?)`", r"<code>\1</code>", safe)
-
-
-def _reason_card(title: str, lines: list[str], *, variant: str = "",
-                 chips: list[tuple[str, str]] | None = None, bullets: bool = False) -> None:
-    """Numbered reasoning card in the same style as the agent reasoning sections."""
-    chip_html = "".join(f'<span class="cr-chip {cls}">{html.escape(label)}</span>'
-                        for label, cls in chips or [])
-    rows = "".join(
-        f'<div class="cr-step"><span class="cr-num">{"•" if bullets else f"{i:02d}"}</span>'
-        f'<div>{_rich(line)}</div></div>'
-        for i, line in enumerate((ln for ln in lines if str(ln).strip()), 1)
-    )
-    st.markdown(
-        f'<div class="cr-card {variant}"><div class="cr-card-head">'
-        f'<span class="cr-card-title">{html.escape(title)}</span>'
-        f'<span class="cr-chips">{chip_html}</span></div>{rows}</div>',
-        unsafe_allow_html=True,
-    )
 
 
 def _open_item(item_id: str) -> None:
@@ -141,22 +117,6 @@ st.markdown(
     div[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden}
     div[data-testid="stForm"]{background:#fff;border:1px solid #e2e9f4;border-radius:15px;padding:17px}
     .ra-decision-note{font-size:12px;color:#65758b;line-height:1.55;margin-bottom:10px}
-    .cr-card{background:#fff;border:1px solid #e3eaf4;border-radius:12px;padding:10px 14px;margin:8px 0 4px}
-    .cr-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
-      flex-wrap:wrap;padding-bottom:7px;margin-bottom:3px;border-bottom:1px solid #edf1f6}
-    .cr-card-title{font-size:.86rem;font-weight:850;color:#142238}
-    .cr-chips{display:flex;gap:6px;flex-wrap:wrap}
-    .cr-chip{padding:3px 8px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.3px;
-      background:#eaf1ff;color:#286ff0}
-    .cr-chip.ok{background:#e6f7f0;color:#0b8a55}.cr-chip.bad{background:#fdecec;color:#c2343e}
-    .cr-step{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid #edf1f6;
-      color:#344861;font-size:.79rem;line-height:1.45}
-    .cr-step:last-child{border-bottom:0}
-    .cr-num{display:flex;align-items:center;justify-content:center;width:22px;height:22px;min-width:22px;
-      border-radius:6px;background:#eaf1ff;color:#286ff0;font-size:10px;font-weight:900}
-    .cr-card.risk .cr-num{background:#fff4e5;color:#c57b13}
-    .cr-card.risk{border-left:3px solid #e8a33d}
-    .cr-card.explain{border-left:3px solid #286ff0}
     @media(max-width:750px){.ra-product{align-items:flex-start}.ra-product-name{font-size:17px}}
     </style>
     """,
@@ -239,7 +199,7 @@ with st.container(border=True):
         )
     st.markdown("")
     paragraphs = [p for p in re.split(r"\n+", critic.explanation) if p.strip()]
-    _reason_card(
+    reason_card(
         "Grounded recommendation explanation", paragraphs, variant="explain",
         chips=[(f"Source · {critic.explanation_source}", ""),
                ("Grounding passed", "ok") if critic.grounding_passed
@@ -257,7 +217,7 @@ with st.container(border=True):
             icon=":material/autorenew:",
         )
     if rec.key_risks:
-        _reason_card("Key risks to consider", rec.key_risks, variant="risk",
+        reason_card("Key risks to consider", rec.key_risks, variant="risk",
                      chips=[(f"{len(rec.key_risks)} risk(s)", "")], bullets=True)
 
 # Validation section with severity overview.
@@ -292,7 +252,7 @@ else:
     st.success("All configured validation checks passed. No findings were raised.")
 
 with st.expander("Critic reasoning and validation context", expanded=False):
-    _reason_card("How the Critic reached its verdict", critic.reasoning,
+    reason_card("How the Critic reached its verdict", critic.reasoning,
                  chips=[(f"{len(critic.reasoning)} step(s)", "")])
 
 # Human decision form: preserves the existing DecisionType and API contract.
