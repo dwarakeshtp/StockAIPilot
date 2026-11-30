@@ -21,6 +21,7 @@ from dashboard.components.state import (
 from src.orchestration.decisions import DecisionType
 
 VERDICT_ORDER = {"NEEDS_HUMAN_REVIEW": 0, "APPROVED_WITH_WARNINGS": 1, "APPROVED": 2}
+FLASH_KEY = "inbox_flash"
 BULK_REASON = "Approved from the inbox (Critic verdict allowed bulk approval)"
 
 # (table label, text colour, soft background, border) - colours carry meaning only.
@@ -65,6 +66,17 @@ def _render_inbox(recs: list[dict]) -> None:
         for v, (label, c, soft, border) in VERDICTS.items() if counts[v])
     st.markdown(f'<div class="ra-chips">{chips}<div class="ra-chip ra-chip-plain"><b>'
                 f'${value:,.0f}</b>pending order value</div></div>', unsafe_allow_html=True)
+    flash = st.session_state.pop(FLASH_KEY, None)
+    if flash:
+        approved, skipped, failed = flash
+        if approved:
+            st.success(f"Approved {len(approved)}: {', '.join(approved)}.",
+                       icon=":material/task_alt:")
+        if skipped:
+            st.info(f"Skipped {len(skipped)} needing human review: {', '.join(skipped)}.",
+                    icon=":material/person:")
+        for message in failed:
+            st.error(f"Not approved · {message}")
     if not pending:
         st.success("Nothing is waiting for a decision.", icon=":material/task_alt:")
         return
@@ -100,23 +112,30 @@ def _render_inbox(recs: list[dict]) -> None:
     run_ids = {r["item_id"]: r["run_id"] for r in pending}
     picked = edited[edited["approve"]]
     blocked = picked[picked["verdict"] == "NEEDS_HUMAN_REVIEW"]
+    eligible = picked[picked["verdict"] != "NEEDS_HUMAN_REVIEW"]
+    label = (f"Approve {len(eligible)} of {len(picked)} selected" if not blocked.empty
+             else f"Approve selected ({len(picked)})")
     approve_col, pick_col, open_col = st.columns([1.2, 2, 0.8], vertical_alignment="bottom")
-    if approve_col.button(f"Approve selected ({len(picked)})", type="primary",
-                          disabled=picked.empty, use_container_width=True):
-        if not blocked.empty:
-            st.error("Open these items for individual review instead of bulk approval: "
-                     + ", ".join(blocked["product"]))
-        else:
-            failed = []
-            for item_id in picked["item_id"]:
-                try:
-                    api().record_decision(run_ids[item_id], DecisionType.APPROVED, BULK_REASON)
-                except ApiError as exc:
-                    failed.append(f"{item_id}: {exc.detail}")
-            for message in failed:
-                st.error(message)
-            if not failed:
-                st.rerun()
+    if approve_col.button(label, type="primary", disabled=eligible.empty,
+                          use_container_width=True):
+        approved, failed = [], []
+        for item_id, name in zip(eligible["item_id"], eligible["product"], strict=True):
+            try:
+                api().record_decision(run_ids[item_id], DecisionType.APPROVED, BULK_REASON)
+                approved.append(name)
+            except ApiError as exc:
+                failed.append(f"{name}: {exc.detail}")
+        st.session_state[FLASH_KEY] = (approved, list(blocked["product"]), failed)
+        # Row checks are stored by position; clear them so they don't land on other rows.
+        st.session_state.pop("inbox_editor", None)
+        st.rerun()
+    if not blocked.empty:
+        names = ", ".join(html.escape(n) for n in blocked["product"])
+        st.markdown(
+            '<div class="ra-skip">👤 <div><b>Needs human review, will be skipped:</b> '
+            f'{names}. Open each one below to review it individually.</div></div>',
+            unsafe_allow_html=True,
+        )
     choice = pick_col.selectbox("Review one item in detail", list(run_ids),
                                 format_func=product_label, key="inbox_pick")
     open_col.button("Open", on_click=_open_item, args=(choice,), use_container_width=True)
@@ -149,6 +168,10 @@ st.markdown(
     .ra-issue strong{color:#142238}
     div[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden}
     div[data-testid="stForm"]{background:#fff;border:1px solid #e2e9f4;border-radius:15px;padding:17px}
+    .ra-skip{display:flex;gap:9px;align-items:flex-start;margin-top:10px;padding:10px 13px;
+      border-radius:11px;background:#fff8eb;border:1px solid #f6deb0;color:#4a3a1a;
+      font-size:.8rem;line-height:1.5}
+    .ra-skip b{color:#9a5b05}
     .ra-decision-note{font-size:12px;color:#65758b;line-height:1.55;margin-bottom:10px}
     .ra-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
     .ra-chip{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
