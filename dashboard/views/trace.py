@@ -125,7 +125,7 @@ kpis = [
     ("COMPLETED", str(success_count), "Steps completed successfully", "#18A66A", "🟢"),
     ("ATTENTION", str(warning_count), "Warnings or unsuccessful steps", "#D99A22", "🟡"),
     ("ERRORS", str(error_count), "Steps marked as errors", "#DC4B55", "🔴"),
-    ("TOTAL DURATION", f"{total_ms / 1000:.2f}s", f"{llm_count} steps used an LLM provider", "#2874F0", "🔵"),
+    ("TOTAL DURATION", f"{total_ms / 1000:.2f}s", f"{llm_count} step{'' if llm_count == 1 else 's'} used an LLM provider", "#2874F0", "🔵"),
 ]
 cols = st.columns(5, gap="medium")
 for col, (label, value, helper, accent, symbol) in zip(cols, kpis, strict=True):

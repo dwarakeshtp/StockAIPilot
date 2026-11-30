@@ -49,7 +49,7 @@ def render_copilot(item_id: str | None, key: str, compact: bool = False) -> None
     target = product_label(item_id) if item_id else "all items"
     st.caption(f"Ask about {target}. Answers use only numbers from the agents' stored "
                "results; what-if questions create a scenario, never a decision.")
-    cols = st.columns(2 if compact else 4)
+    cols = st.columns(1 if compact else 4)  # one per row in narrow panels: labels fit
     for i, example in enumerate(EXAMPLES):
         if cols[i % len(cols)].button(example, key=f"{key}_ex_{i}", use_container_width=True):
             _ask(example, item_id)

@@ -266,7 +266,7 @@ def render_sidebar() -> None:
         return
 
     with st.sidebar:
-        st.markdown("### Controls")
+        st.markdown('<div class="sp-nav-label">Controls</div>', unsafe_allow_html=True)
         if ITEM_KEY not in st.session_state or st.session_state[ITEM_KEY] not in items:
             st.session_state[ITEM_KEY] = items[0]
 
