@@ -10,7 +10,7 @@ from typing import Any
 import streamlit as st
 
 from dashboard.components.cards import reason_card
-from dashboard.components.charts import trace_timeline_figure
+from dashboard.components.charts import AGENT_STYLES, format_duration, trace_timeline_figure
 from dashboard.components.state import get_product, selected_result, what_if_results
 
 TRACE_DIR = Path("outputs/traces")
@@ -69,6 +69,21 @@ st.markdown(
     .tr-note{font-size:.72rem;color:#8290a4;margin-top:3px}
     div[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:8px;box-shadow:0 3px 12px #12284b08}
     div[data-testid="stExpander"]{border:1px solid #e4eaf3;border-radius:12px;background:#fff}
+    .tr-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px}
+    .tr-step{display:flex;align-items:center;gap:7px;padding:7px 11px;background:#fff;
+      border:1px solid #e4eaf3;border-top:3px solid var(--c);border-radius:11px;
+      box-shadow:0 2px 8px #12284b08}
+    .tr-step-name{font-size:12px;font-weight:850;color:#142238}
+    .tr-step-time{font-size:10.5px;color:#7a8aa0;font-weight:650}
+    .tr-step-err{border-color:#f5c7cb;background:#fdecee}
+    .tr-arrow{color:#b6c2d2;font-weight:900}
+    .tr-loop{font-size:10.5px;font-weight:850;color:#b45309;background:#fff4e5;
+      border:1px dashed #f6dcb1;border-radius:999px;padding:3px 9px}
+    .tr-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
+    .tr-chip{font-size:11.5px;color:#425875;background:#fff;border:1px solid #e2e9f4;
+      border-radius:999px;padding:4px 11px}
+    .tr-chip b{color:#142238}
+    .tr-chip code{font-size:11px;background:transparent;color:#2457a7;padding:0}
     </style>
     """,
     unsafe_allow_html=True,
@@ -137,9 +152,39 @@ for col, (label, value, helper, accent, symbol) in zip(cols, kpis, strict=True):
         )
 
 st.markdown("")
-st.markdown(f"**Run context**  ·  `{run.run_id}`  ·  Forecast revisions: **{run.revision_count}**")
+llm_steps = [e for e in trace if e.llm_provider]
+st.markdown(
+    '<div class="tr-chips">'
+    f'<span class="tr-chip">Run <code>{html.escape(run.run_id)}</code></span>'
+    f'<span class="tr-chip">Created <b>{run.created_at:%Y-%m-%d %H:%M}</b> UTC</span>'
+    f'<span class="tr-chip">Forecast revisions <b>{run.revision_count}</b></span>'
+    f'<span class="tr-chip">LLM <b>{html.escape(llm_steps[0].llm_provider) if llm_steps else "template only"}</b></span>'
+    '</div>', unsafe_allow_html=True)
+
+# Flow strip: every step in order, coloured by agent; a repeated node marks the Critic loop.
+chips, seen_nodes = [], set()
+for i, entry in enumerate(trace):
+    name, color = AGENT_STYLES.get(entry.agent, (entry.agent, "#64748b"))
+    if entry.node in seen_nodes and entry.node == "forecast":
+        chips.append('<span class="tr-loop">↺ Critic asked for a revision</span>')
+    elif i:
+        chips.append('<span class="tr-arrow">→</span>')
+    seen_nodes.add(entry.node)
+    ok = entry.status == "success"
+    chips.append(
+        f'<div class="tr-step{"" if ok else " tr-step-err"}" style="--c:{color}" title="{html.escape(name)}">'
+        f'<span>{"✓" if ok else "✖"}</span><div><div class="tr-step-name">'
+        f'{html.escape(entry.node.replace("_", " ").title())}</div>'
+        f'<div class="tr-step-time">{format_duration(entry.duration_ms)}'
+        f'{" · " + html.escape(entry.llm_provider) if entry.llm_provider else ""}</div></div></div>')
 st.markdown("")
-st.markdown('<div class="tr-section">Workflow timeline</div><div class="tr-note">Agent execution order and duration. Hover over a step for timing details.</div>', unsafe_allow_html=True)
+st.markdown('<div class="tr-section">Workflow</div><div class="tr-note">Each step in the order it ran, '
+            'coloured by agent.</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="tr-flow">{"".join(chips)}</div>', unsafe_allow_html=True)
+st.markdown("")
+st.markdown('<div class="tr-section">Workflow timeline</div><div class="tr-note">How long each step took '
+            '(seconds and share of the run). Model fitting and the LLM write-up usually dominate.</div>',
+            unsafe_allow_html=True)
 if trace:
     st.plotly_chart(trace_timeline_figure(trace), use_container_width=True,
                     config={"displayModeBar": False, "responsive": True})
@@ -161,9 +206,11 @@ with control_right:
 expand_all = st.session_state.get("trace_expand_all", False)
 
 for entry in trace:
-    status_icon = "🟢" if entry.status == "success" else "🔴"
-    provider = f" · {entry.llm_provider}" if entry.llm_provider else ""
-    title = f"{status_icon}  {entry.step}. {entry.node.replace('_', ' ').title()} · {entry.duration_ms:.0f} ms{provider}"
+    status_icon = "✅" if entry.status == "success" else "❌"
+    provider = f" · LLM: {entry.llm_provider}" if entry.llm_provider else ""
+    agent_name = AGENT_STYLES.get(entry.agent, (entry.agent.replace("_", " ").title(), ""))[0]
+    title = (f"{status_icon}  Step {entry.step} · **{entry.node.replace('_', ' ').title()}** · "
+             f"{agent_name} · {format_duration(entry.duration_ms)}{provider}")
     expanded = expand_all or (view_mode != "Summary" and entry.status == "error")
     with st.expander(title, expanded=expanded):
         if view_mode == "Summary":

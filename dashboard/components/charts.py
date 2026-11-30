@@ -192,22 +192,55 @@ def inventory_projection_figure(result: PipelineResult) -> go.Figure:
     return fig
 
 
+# One colour per agent, shared by the trace page's flow strip and timeline.
+AGENT_STYLES: dict[str, tuple[str, str]] = {
+    "data_pipeline": ("Data preparation", "#94a3b8"),
+    "forecast_agent": ("Forecast Agent", "#286ff0"),
+    "risk_agent": ("Risk Agent", "#8b5cf6"),
+    "inventory_agent": ("Inventory Agent", "#0b9b78"),
+    "critic_agent": ("Critic Agent", "#d97706"),
+}
+
+
+def format_duration(ms: float) -> str:
+    """``67 ms`` below one second, ``11.1 s`` above."""
+    return f"{ms:,.0f} ms" if ms < 1000 else f"{ms / 1000:,.1f} s"
+
+
+def _share(fraction: float) -> str:
+    return "<1%" if fraction < 0.005 else f"{fraction:.0%}"
+
+
 def trace_timeline_figure(trace: list[AgentTraceEntry]) -> go.Figure:
-    """Gantt-style timeline of graph nodes."""
+    """Where the time went: one bar per step, coloured by agent, labelled with its duration.
+
+    Bars show each step's own duration (not a Gantt offset), so quick steps stay visible
+    next to slow model fitting or LLM calls.
+    """
     if not trace:
         return go.Figure()
-    t0 = trace[0].started_at
-    colors = {"data_pipeline": "#9E9E9E", "forecast_agent": "#0071CE", "risk_agent": "#E07B00",
-              "inventory_agent": "#2CA02C", "critic_agent": "#7B3FBF"}
+    total = sum(e.duration_ms for e in trace) or 1.0
+    labels = [f"{e.step}. {e.node.replace('_', ' ').title()}" for e in trace]
     fig = go.Figure()
-    for entry in trace:
-        start = (entry.started_at - t0).total_seconds() * 1000
+    seen: set[str] = set()
+    for entry, label in zip(trace, labels, strict=True):
+        name, color = AGENT_STYLES.get(entry.agent, (entry.agent, "#64748b"))
         fig.add_trace(go.Bar(
-            y=[f"{entry.step}. {entry.node}"], x=[max(entry.duration_ms, 1)], base=[start],
-            orientation="h", marker_color=colors.get(entry.agent, "#555"), showlegend=False,
-            hovertemplate=f"{entry.agent}<br>{entry.duration_ms:.0f} ms<extra></extra>"))
-    fig.update_layout(title="Execution timeline (ms)", yaxis={"autorange": "reversed"},
-                      height=80 + 32 * len(trace), margin={"l": 10, "r": 10, "t": 40, "b": 10})
+            y=[label], x=[entry.duration_ms / 1000], orientation="h", marker_color=color,
+            name=name, legendgroup=name, showlegend=name not in seen,
+            text=[f"{format_duration(entry.duration_ms)} · {_share(entry.duration_ms / total)}"],
+            textposition="outside", cliponaxis=False,
+            hovertemplate=(f"{label}<br>{name}<br>{format_duration(entry.duration_ms)}"
+                           + (f"<br>LLM: {entry.llm_provider}" if entry.llm_provider else "")
+                           + "<extra></extra>")))
+        seen.add(name)
+    longest = max(e.duration_ms for e in trace) / 1000
+    fig.update_layout(
+        title="Where the time goes", barmode="overlay", height=110 + 34 * len(trace),
+        xaxis={"title": "seconds", "range": [0, longest * 1.25 or 1], "gridcolor": "#eef2f7"},
+        yaxis={"autorange": "reversed", "categoryorder": "array", "categoryarray": labels},
+        legend={"orientation": "h", "y": -0.22}, plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)", margin={"l": 10, "r": 30, "t": 40, "b": 10})
     return fig
 
 
