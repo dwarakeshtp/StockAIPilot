@@ -5,7 +5,6 @@ import html
 
 import streamlit as st
 
-from dashboard.components.pipeline_count import fetch_pipeline_item_ids
 from dashboard.components.state import (
     MAX_BATCH,
     api,
@@ -120,7 +119,7 @@ with run_left:
     )
     if st.button(f"Run pipeline for {int(product_count)} products", type="primary",
                  use_container_width=True, key="orch_run_product_count"):
-        selected_ids = fetch_pipeline_item_ids(int(product_count))
+        selected_ids = [row["item_id"] for row in api().items(limit=int(product_count))["items"]]
         if selected_ids:
             run_pipeline(selected_ids)
             st.rerun()

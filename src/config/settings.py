@@ -168,11 +168,6 @@ class OutputSettings(BaseModel):
         return self.root / "logs"
 
     @property
-    def runs_dir(self) -> Path:
-        """Directory holding serialised pipeline results."""
-        return self.root / "runs"
-
-    @property
     def evaluation_dir(self) -> Path:
         """Directory holding evaluation artefacts."""
         return self.root / "evaluation"
@@ -259,7 +254,6 @@ class Settings(BaseModel):
         for path in (
             self.outputs.traces_dir,
             self.outputs.logs_dir,
-            self.outputs.runs_dir,
             self.outputs.evaluation_dir,
         ):
             path.mkdir(parents=True, exist_ok=True)
