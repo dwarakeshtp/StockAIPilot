@@ -7,6 +7,7 @@ Secrets and LLM provider choices are taken from environment variables (or a
 
 from __future__ import annotations
 
+from datetime import date
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -37,6 +38,8 @@ class DataSettings(BaseModel):
     item_ids: list[str] = Field(default_factory=list)
     allow_synthetic_fallback: bool = True
     random_seed: int = 42
+    # The synthetic demo is date-anchored for presentation, not a real 2026 dataset.
+    synthetic_end_date: date = date(2026, 11, 30)
 
     @property
     def catalog_path(self) -> Path:
@@ -184,7 +187,7 @@ class DatabaseSettings(BaseModel):
 
     url: str = "sqlite:///data/db/stockpilot.db"
     init_on_startup: bool = True
-    init_source: Literal["auto", "raw", "processed"] = "auto"
+    init_source: Literal["auto", "raw", "processed", "synthetic"] = "auto"
 
     @property
     def sqlite_path(self) -> Path | None:

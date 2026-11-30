@@ -44,6 +44,7 @@ def test_save_and_load_roundtrip(settings: Settings, synthetic_dataset: SalesDat
 def test_ingest_falls_back_to_synthetic(settings: Settings) -> None:
     dataset = ingest_sales(settings)
     assert dataset.source == "synthetic"
+    assert dataset.last_date == pd.Timestamp(settings.data.synthetic_end_date)
 
 
 def test_ingest_raises_without_fallback(settings: Settings) -> None:

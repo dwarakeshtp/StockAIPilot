@@ -15,6 +15,7 @@ def test_load_settings_from_yaml_has_expected_defaults() -> None:
     assert settings.forecast.horizon == 7
     assert settings.data.store_id == "CA_1"
     assert settings.data.category == "FOODS"
+    assert settings.data.synthetic_end_date.isoformat() == "2026-11-30"
     assert settings.data.processed_dir.is_absolute()
     assert str(settings.data.processed_dir).startswith(str(PROJECT_ROOT))
 

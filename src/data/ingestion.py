@@ -301,7 +301,8 @@ def ingest_sales(settings: Settings) -> SalesDataset:
         return processed.load()
     if cfg.allow_synthetic_fallback:
         return SyntheticSource(
-            n_items=min(cfg.n_items, 8), history_days=cfg.history_days, seed=cfg.random_seed
+            n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
+            end_date=cfg.synthetic_end_date, seed=cfg.random_seed
         ).load()
     raise FileNotFoundError(
         f"Processed data not found at {cfg.sales_path}. Run `python scripts/build_subset.py`."

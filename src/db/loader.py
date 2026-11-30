@@ -43,7 +43,7 @@ from src.utils.ids import utc_now
 
 logger = get_logger(__name__)
 
-InitSource = Literal["auto", "raw", "processed"]
+InitSource = Literal["auto", "raw", "processed", "synthetic"]
 M5_DAY_ONE = pd.Timestamp("2011-01-29")
 ITEM_COLUMNS = ["item_id", "dept_id", "cat_id", "store_id", "product_name", "department",
                 "unit", "perishable", "profile_note", "is_demo"]
@@ -308,8 +308,9 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
 
     Args:
         settings: Application settings (database URL, data paths).
-        source: ``raw`` (M5 CSVs), ``processed`` (committed seed) or ``auto``
-            (raw when available, else the seed, else synthetic if allowed).
+        source: ``raw`` (M5 CSVs), ``processed`` (committed seed), ``synthetic``
+            (date-anchored deterministic demo), or ``auto`` (raw when available,
+            else the seed, else synthetic if allowed).
         rebuild: Reload the data tables even if they already hold data. Runs,
             decisions and jobs are preserved.
         engine: Engine to use (defaults to ``settings.database.url``).
@@ -321,7 +322,11 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
     engine = engine or get_engine(settings.database.url)
     create_schema(engine)
     current = read_meta(engine)
-    if current.get("source") and not rebuild:
+    # An explicit synthetic source must replace an existing M5/seed database;
+    # otherwise a populated database would silently keep displaying old dates.
+    if current.get("source") and not rebuild and not (
+        source == "synthetic" and current.get("source") != "synthetic"
+    ):
         report = LoadReport(**json.loads(current.get("load_report", "{}") or "{}"))
         report.skipped = True
         return report
@@ -333,11 +338,19 @@ def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = Fal
         raise FileNotFoundError(f"Raw M5 CSVs not found in {settings.data.raw_dir}. "
                                 "Run `python scripts/download_data.py` first.")
     cfg = settings.data
+    if source == "synthetic":
+        synthetic = SyntheticSource(
+            n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
+            end_date=cfg.synthetic_end_date, seed=cfg.random_seed
+        ).load()
+        return load_dataset(engine, settings, synthetic)
     if ProcessedParquetSource(cfg.sales_path, cfg.future_calendar_path).available():
         return load_from_processed_seed(engine, settings)
     if source == "auto" and cfg.allow_synthetic_fallback:
-        synthetic = SyntheticSource(n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
-                                    seed=cfg.random_seed).load()
+        synthetic = SyntheticSource(
+            n_items=min(cfg.n_items, 8), history_days=cfg.history_days,
+            end_date=cfg.synthetic_end_date, seed=cfg.random_seed
+        ).load()
         return load_dataset(engine, settings, synthetic)
     raise FileNotFoundError(f"No data source available (looked in {cfg.raw_dir} and "
                             f"{cfg.processed_dir}).")
