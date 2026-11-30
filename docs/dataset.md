@@ -6,8 +6,14 @@
 2011 to 2016, with calendar events, SNAP (food-benefit) days and weekly prices.
 
 This project uses **one store (CA_1)** and **one category (FOODS)**: 1,437 products, with
-two years of history up to **2016-05-22** (the forecast date). The real sales after that
-date are kept aside for evaluation only.
+two years of history up to the forecast date. The real sales after that date are kept aside
+for evaluation only.
+
+**Dates are moved to 2026.** On loading, every M5 date is shifted forward by 522 whole weeks
+(`data.date_shift_weeks` in `config/settings.yaml`), so the history ends on **2026-05-24**
+(originally 2016-05-22) and the forecast covers 25-31 May 2026. Whole weeks keep weekdays,
+weekly patterns and SNAP days correct; holidays land within a day or two of their real
+dates. Set it to `0` for the original dates.
 
 | What is loaded | When |
 |---|---|

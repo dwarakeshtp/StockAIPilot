@@ -37,6 +37,9 @@ class DataSettings(BaseModel):
     item_ids: list[str] = Field(default_factory=list)
     allow_synthetic_fallback: bool = True
     random_seed: int = 42
+    # Whole weeks added to every M5 date when loading the database (0 = original
+    # 2011-2016 dates). Whole weeks keep weekdays, weekly patterns and SNAP days intact.
+    date_shift_weeks: int = Field(default=0, ge=0)
 
     @property
     def catalog_path(self) -> Path:

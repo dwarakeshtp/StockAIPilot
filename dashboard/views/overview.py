@@ -190,9 +190,16 @@ def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
             totals["date"], totals["units"], strict=True)}
     except ApiError:
         pass
+    # Only plot forecasts that start right after the shown history. Runs stored before a
+    # data reload (e.g. a changed date_shift_weeks) keep their old dates and would
+    # otherwise stretch the x-axis across years.
+    last_actual = max(actual_by_date) if actual_by_date else None
     for run in run_map.values():
         for point in run.forecast.forecast:
             day = pd.Timestamp(point.date).normalize()
+            if last_actual is not None and not (
+                    last_actual < day <= last_actual + pd.Timedelta(days=60)):
+                continue
             forecast_by_date[day] = forecast_by_date.get(day, 0.0) + float(point.yhat)
     if not actual_by_date and not forecast_by_date:
         return None

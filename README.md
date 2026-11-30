@@ -13,7 +13,7 @@ so a store planner only has to make the final call.**
 ![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-data-003B57?logo=sqlite&logoColor=white)
 
-<sub>Capstone proof of concept · Walmart M5 sales data · store CA_1 · FOODS</sub>
+<sub>Capstone proof of concept · Walmart M5 sales data (dates moved to 2026) · store CA_1 · FOODS</sub>
 
 </div>
 
@@ -147,11 +147,11 @@ Scored on 20 products against real sales the system had not seen
 
 | | Agents | Simple baseline |
 |---|:---:|:---:|
-| Forecast error (MAE, 4 weekly origins) | **6.72** | 7.99 |
-| Stockout days (56-day simulation) | **9** | 75 |
-| Total simulated cost | **3,919** | 6,294 |
+| Forecast error (MAE, 4 weekly origins) | **6.66** | 7.99 |
+| Stockout days (56-day simulation) | **10** | 75 |
+| Total simulated cost | **3,932** | 6,294 |
 
-Forecasts are 16% more accurate than the baseline, though plain ARIMA is about as good. The
+Forecasts are 17% more accurate than the baseline, though plain ARIMA is about as good. The
 inventory policy prevents most stockouts at lower total cost, at the price of more frequent
 orders.
 

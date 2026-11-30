@@ -17,6 +17,9 @@ data:
   # Use a synthetic M5-shaped dataset if the processed M5 subset is missing.
   allow_synthetic_fallback: true
   random_seed: 42
+  # Move M5's 2011-2016 dates forward by whole weeks (weekdays stay correct).
+  # 522 weeks: history ends 2026-05-24 and the forecast covers 25-31 May 2026.
+  date_shift_weeks: 522
 
 forecast:
   horizon: 7

@@ -106,7 +106,8 @@ def test_demo_items_identical_to_parquet(tmp_path) -> None:
     """Regression gate: SQLite serves the 12 demo items exactly like the parquet subset."""
     settings = make_test_settings(tmp_path)
     settings = settings.model_copy(update={"data": settings.data.model_copy(update={
-        "processed_dir": ROOT / "data" / "processed", "simulated_dir": ROOT / "data" / "simulated"
+        "processed_dir": ROOT / "data" / "processed", "simulated_dir": ROOT / "data" / "simulated",
+        "date_shift_weeks": 0,  # compare with the parquet's original dates
     })})
     engine = get_engine(settings.database.url)
     load_from_processed_seed(engine, settings)
@@ -120,3 +121,25 @@ def test_demo_items_identical_to_parquet(tmp_path) -> None:
         assert db.item_inventory_params(item) == mem.item_inventory_params(item)
         pd.testing.assert_frame_equal(db.future_actuals(item), mem.future_actuals(item))
     pd.testing.assert_frame_equal(db.future_calendar, mem.future_calendar)
+
+
+@pytest.mark.skipif(not (ROOT / "data" / "processed" / "sales_subset.parquet").exists(),
+                    reason="processed M5 subset not available")
+def test_m5_dates_shift_by_whole_weeks(tmp_path) -> None:
+    settings = make_test_settings(tmp_path)
+    settings = settings.model_copy(update={"data": settings.data.model_copy(update={
+        "processed_dir": ROOT / "data" / "processed", "date_shift_weeks": 522})})
+    engine = get_engine(settings.database.url)
+    load_from_processed_seed(engine, settings)
+    db = SQLiteRepository(settings, engine)
+    assert db.last_date == pd.Timestamp("2026-05-24")  # 2016-05-22 + 522 weeks
+    assert db.last_date.day_name() == "Sunday"  # weekdays are preserved
+    item = db.item_ids[0]
+    sales = db.item_sales(item)
+    assert sales["date"].max() == db.last_date
+    assert db.future_actuals(item)["date"].min() == pd.Timestamp("2026-05-25")
+    assert db.future_calendar["date"].min() == pd.Timestamp("2026-05-25")
+    original = ProcessedParquetSource(settings.data.sales_path,
+                                      settings.data.future_calendar_path).load().sales
+    original = original[original["item_id"] == item].sort_values("date")
+    assert sales["units"].sum() == original.tail(len(sales))["units"].sum()

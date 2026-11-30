@@ -26,22 +26,22 @@ Source: [evaluation_report.md](evaluation_report.md) (20 products).
 
 | Model | MAE (lower is better) |
 |---|---|
-| Ensemble | 6.50 |
+| Ensemble | 6.49 |
 | ARIMA | 6.51 |
-| Agent-selected | 6.72 |
+| Agent-selected | 6.66 |
 | Seasonal-naive baseline | 7.99 |
 
-The agents beat the baseline by 16% and in 66% of cases, but per-product model selection
+The agents beat the baseline by 17% and in 66% of cases, but per-product model selection
 did not beat simply using ARIMA or the ensemble.
 
 **Inventory** (56-day replay of real demand, simulated stock and costs):
 
 | | Agentic | Simple reorder rule |
 |---|---|---|
-| Stockout days | **9** | 75 |
-| Fill rate | **99.5%** | 91.8% |
+| Stockout days | **10** | 75 |
+| Fill rate | **99.4%** | 91.8% |
 | Orders placed | 139 | **80** |
-| Total cost | **3,919** | 6,294 |
+| Total cost | **3,932** | 6,294 |
 
 Far fewer stockouts at lower total cost, at the price of more frequent orders.
 
@@ -90,6 +90,6 @@ Fill in after the presentation:
 ## 6. Conclusion
 
 Cooperating agents with a Critic and a human decision step cut simulated stockouts from 75
-to 9 days at lower total cost, and every recommendation comes with a traceable,
+to 10 days at lower total cost, and every recommendation comes with a traceable,
 fact-checked explanation. The forecasting gain over plain ARIMA is small, which points to
 inventory policy and validation, not model selection, as where the agents add most value.

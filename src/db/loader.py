@@ -228,11 +228,37 @@ def _inventory_frame(settings: Settings, sales: pd.DataFrame, demo_ids: list[str
     return params
 
 
+def _shift(dates: pd.Series, days: int) -> pd.Series:
+    return (pd.to_datetime(dates) + pd.Timedelta(days=days)).dt.strftime("%Y-%m-%d")
+
+
+def shift_dates(days: int, calendar: pd.DataFrame, sales: pd.DataFrame, spells: pd.DataFrame,
+                holdout: pd.DataFrame) -> tuple[pd.DataFrame, ...]:
+    """Move every date forward by ``days`` (calendar, sales, price spells and holdout)."""
+    if not days:
+        return calendar, sales, spells, holdout
+    calendar = calendar.assign(date=_shift(calendar["date"], days))
+    sales = sales.assign(date=_shift(sales["date"], days))
+    if len(spells):
+        spells = spells.assign(start_date=_shift(spells["start_date"], days),
+                               end_date=_shift(spells["end_date"], days))
+    if len(holdout):
+        holdout = holdout.assign(date=_shift(holdout["date"], days))
+    return calendar, sales, spells, holdout
+
+
 def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: pd.DataFrame,
                  sales: pd.DataFrame, spells: pd.DataFrame, holdout: pd.DataFrame | None,
                  inventory: pd.DataFrame, settings: Settings, started: float) -> LoadReport:
-    """Replace every data table in one transaction and record load metadata."""
+    """Replace every data table in one transaction and record load metadata.
+
+    M5 dates are moved forward by ``data.date_shift_weeks`` (e.g. 522 weeks puts the
+    forecast date on 2026-05-24); synthetic data keeps its own dates.
+    """
     holdout = holdout if holdout is not None else pd.DataFrame(columns=["item_id", "date", "units"])
+    if source.startswith("m5"):
+        calendar, sales, spells, holdout = shift_dates(
+            settings.data.date_shift_weeks * 7, calendar, sales, spells, holdout)
     expected_items = set(items["item_id"].astype(str))
     inventory_items = set(inventory["item_id"].astype(str))
     if expected_items != inventory_items:
