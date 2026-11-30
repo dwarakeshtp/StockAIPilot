@@ -42,9 +42,11 @@ def list_items(
     demo_only: bool = False,
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    item_ids: Annotated[list[str] | None, Query(description="Only these item codes")] = None,
 ) -> ItemPage:
     """Page through the item master (demo items first)."""
-    rows, total = services.repository.search_items(search, department, demo_only, limit, offset)
+    rows, total = services.repository.search_items(search, department, demo_only, limit, offset,
+                                                   item_ids)
     return ItemPage(items=[Item(**r) for r in rows], total=total, limit=limit, offset=offset)
 
 
@@ -81,6 +83,16 @@ def item_actuals(item_id: str, services: Svc) -> Rows:
     """Observed sales after the forecast origin (evaluation hold-out)."""
     _require(services, item_id)
     return Rows(item_id=item_id, rows=frame_records(services.repository.future_actuals(item_id)))
+
+
+@router.get("/sales/daily-total", response_model=Rows)
+def daily_sales_total(
+    services: Svc,
+    item_ids: Annotated[list[str], Query(description="Items to sum over")],
+    days: Annotated[int, Query(ge=1, le=730)] = 30,
+) -> Rows:
+    """Units sold per day summed over ``item_ids`` for the last ``days`` of history."""
+    return Rows(rows=frame_records(services.repository.daily_sales_total(item_ids, days)))
 
 
 @router.get("/calendar/future", response_model=Rows)

@@ -94,6 +94,12 @@ def get_history(item_id: str) -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner=False, ttl=600)
+def get_daily_sales_total(item_ids: tuple[str, ...], days: int) -> pd.DataFrame:
+    """Units sold per day summed over ``item_ids`` (one API call, cached)."""
+    return api().daily_sales_total(list(item_ids), days)
+
+
+@st.cache_data(show_spinner=False, ttl=600)
 def get_future_actuals(item_id: str) -> pd.DataFrame | None:
     """Observed sales after the forecast origin (evaluation only)."""
     return api().actuals(item_id)
@@ -102,7 +108,12 @@ def get_future_actuals(item_id: str) -> pd.DataFrame | None:
 def results() -> dict[str, PipelineResult]:
     """Latest stored run per item, loaded from the API on first access."""
     if RESULTS_KEY not in st.session_state:
-        st.session_state[RESULTS_KEY] = api().latest_runs()
+        runs = api().latest_runs()
+        # Fetch display names for all result items in one call, not one call per item.
+        missing = [i for i in runs if i not in _products()]
+        if missing:
+            _remember(api().items_by_id(missing))
+        st.session_state[RESULTS_KEY] = runs
     return st.session_state[RESULTS_KEY]
 
 

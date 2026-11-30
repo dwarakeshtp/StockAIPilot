@@ -14,7 +14,7 @@ fi
 PYTHON="${PYTHON:-python}"
 API_PORT="${API_PORT:-8000}"
 UI_PORT="${UI_PORT:-8501}"
-export STOCKPILOT_API_URL="${STOCKPILOT_API_URL:-http://localhost:${API_PORT}}"
+export STOCKPILOT_API_URL="${STOCKPILOT_API_URL:-http://127.0.0.1:${API_PORT}}"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-/tmp/mpl}"
 
 "$PYTHON" -m uvicorn src.api.main:app --host 127.0.0.1 --port "$API_PORT" &

@@ -99,6 +99,17 @@ class StockPilotClient:
         df = _rows_frame(self._get(f"/items/{item_id}/actuals"))
         return df if not df.empty else None
 
+    def daily_sales_total(self, item_ids: list[str], days: int) -> pd.DataFrame:
+        """``GET /sales/daily-total``: units per day summed over ``item_ids``."""
+        rows = self._get("/sales/daily-total", item_ids=item_ids, days=days)["rows"]
+        frame = pd.DataFrame(rows, columns=["date", "units"])
+        frame["date"] = pd.to_datetime(frame["date"])
+        return frame
+
+    def items_by_id(self, item_ids: list[str]) -> list[dict[str, Any]]:
+        """Item master rows for ``item_ids`` in one request."""
+        return self._get("/items", item_ids=item_ids, limit=500)["items"]
+
     def update_inventory(self, item_id: str, **changes: Any) -> dict[str, Any]:
         """``PUT /items/{id}/inventory``."""
         return self._request("PUT", f"/items/{item_id}/inventory", json=changes).json()

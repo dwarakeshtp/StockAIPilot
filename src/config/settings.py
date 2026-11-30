@@ -214,7 +214,7 @@ class ApiSettings(BaseModel):
 
     host: str = "127.0.0.1"
     port: int = 8000
-    base_url: str = "http://localhost:8000"
+    base_url: str = "http://127.0.0.1:8000"
 
 
 class Settings(BaseModel):

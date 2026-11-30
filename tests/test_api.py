@@ -194,3 +194,15 @@ def test_copilot_and_config_endpoints(client, item) -> None:
     config = client.get("/system/config").json()
     assert config["forecast"]["horizon"] == 7
     assert config["llm"]["openrouter_api_key"] in (None, "configured")
+
+
+def test_daily_sales_total_and_items_by_id(client, item) -> None:
+    other = client.get("/items", params={"demo_only": True}).json()["items"][1]["item_id"]
+    total = client.get("/sales/daily-total", params={"item_ids": [item, other], "days": 7})
+    rows = total.json()["rows"]
+    assert len(rows) == 7 and rows[0]["date"] < rows[-1]["date"]
+    one = client.get("/sales/daily-total", params={"item_ids": [item], "days": 7}).json()["rows"]
+    assert sum(r["units"] for r in rows) >= sum(r["units"] for r in one)
+
+    picked = client.get("/items", params={"item_ids": [other]}).json()
+    assert picked["total"] == 1 and picked["items"][0]["item_id"] == other

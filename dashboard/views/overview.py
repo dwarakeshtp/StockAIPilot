@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -10,7 +10,13 @@ import streamlit as st
 
 from dashboard.components.api_client import ApiError
 from dashboard.components.copilot import render_copilot
-from dashboard.components.state import api, get_history, get_product, results, selected_item
+from dashboard.components.state import (
+    api,
+    get_daily_sales_total,
+    get_product,
+    results,
+    selected_item,
+)
 
 BLUE, PURPLE, GREEN = "#2874F0", "#9559E8", "#18A96B"
 AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E5EAF2"
@@ -174,22 +180,17 @@ def _kpi(label: str, value: str, foot: str, symbol: str, fg: str, bg: str) -> No
 
 
 def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
+    # One aggregated call for the last `days` of history (ending at the forecast origin,
+    # not today's date) instead of downloading every item's full history.
     actual_by_date: dict[pd.Timestamp, float] = {}
     forecast_by_date: dict[pd.Timestamp, float] = {}
-    cutoff = pd.Timestamp(datetime.now().date() - timedelta(days=days - 1))
-    for item_id, run in run_map.items():
-        try:
-            history = get_history(item_id)
-            if not history.empty and {"date", "units"}.issubset(history.columns):
-                history = history.copy()
-                history["date"] = pd.to_datetime(history["date"]).dt.normalize()
-                history = history[history["date"] >= cutoff]
-                for row in history.itertuples(index=False):
-                    if pd.notna(row.units):
-                        day = pd.Timestamp(row.date)
-                        actual_by_date[day] = actual_by_date.get(day, 0.0) + float(row.units)
-        except (ApiError, KeyError, ValueError, TypeError):
-            pass
+    try:
+        totals = get_daily_sales_total(tuple(sorted(run_map)), days)
+        actual_by_date = {pd.Timestamp(d): float(u) for d, u in zip(
+            totals["date"], totals["units"], strict=True)}
+    except ApiError:
+        pass
+    for run in run_map.values():
         for point in run.forecast.forecast:
             day = pd.Timestamp(point.date).normalize()
             forecast_by_date[day] = forecast_by_date.get(day, 0.0) + float(point.yhat)
