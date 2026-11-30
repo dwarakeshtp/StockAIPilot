@@ -1,74 +1,36 @@
 # Demo Script (about 9 minutes)
 
-**Setup:** run `scripts/dev.sh` (API on :8000, dashboard on :8501). Optionally add an
-OpenRouter or Cohere key to `.env` beforehand so explanations and copilot answers come from
-the LLM; otherwise templates and the rule-based copilot router are used. Run **Run all**
-once before presenting so every page has results.
+**Before you start:** run `scripts/dev.sh`, open http://localhost:8501 and click **Run all**
+once so every page has results. Add an LLM key to `.env` for LLM-written explanations
+(optional).
 
-## 1. Problem and data (1 min) - Home
-
-* "A store planner must decide every week what to reorder for hundreds of SKUs. Forecasts
-  alone are not enough: they need risk, policy and a sanity check."
-* Point to the sidebar: M5 Walmart data, store CA_1, FOODS (1,437 SKUs loaded, 20 demo
-  items led by 12 curated profiles). Inventory inputs are **simulated**, which is labelled.
-* Click **Run all**: four agents run for the demo items as a background job.
-* Walk the KPI row, Demand Outlook, Inventory Health and the Recommended Actions table.
-
-## 2. Forecast Agent (1.5 min) - Item Analysis > Forecast, White Sandwich Bread (`FOODS_3_064`)
-
-* The chart shows history, suspected stockout spans, events, the 7-day forecast with its
-  80% band, and overlays for ARIMA, Prophet and naive.
-* Toggle **Overlay hold-out actuals** to show the real next-week sales on the forecast band.
-* The backtest chart and metrics table (MAE / RMSE / MAPE / WAPE per model) show why ARIMA
-  was selected and its skill versus naive.
-
-## 3. Risk Agent (1 min) - Item Analysis > Risk & uncertainty
-
-* The confidence gauge and its four components (accuracy, interval precision, model
-  agreement, data quality).
-* Switch to Hass Avocado (`FOODS_3_519`) (intermittent): low confidence, HIGH risk,
-  anomalies flagged.
-
-## 4. Inventory Agent and what-if (1.5 min) - Item Analysis > Inventory & what-if, Ground Beef (`FOODS_3_120`)
-
-* EXPEDITE: the projected stock line crosses zero before the lead time ends; SS, ROP and
-  order quantity are shown with their formulas.
-* What-if: set lead time to 12 days and service level to 0.98, then run the scenario. The
-  side-by-side table shows safety stock and order quantity rising, and the Critic
-  re-validates the result.
-
-## 5. Critic, copilot and human decision (2.5 min) - Review & Approval
-
-* The **approval inbox** lists pending items, those needing human review first. Bulk
-  approval is only allowed for items the Critic approved.
-* Bananas (`FOODS_3_090`): **NEEDS_HUMAN_REVIEW**. The open order arrives after the projected
-  stockout, so the Critic escalates even though the Inventory Agent said HOLD. Read the
-  explanation aloud.
-* Hass Avocado (`FOODS_3_519`): the Critic asked the Forecast Agent to **revise**. Backtest
-  WAPE was 62% and ARIMA and Prophet disagreed by about 70%, so it requested the ensemble;
-  the agent accepted because the ensemble backtested no worse. The issues remain (the order
-  relies on a low-confidence forecast), so it escalates to a human.
-* **Planner Copilot:** ask "Why this recommendation?", then "What if lead time is 10 days?".
-  Open "How the copilot answered" to show the plan, the tool call and the grounding check.
-* Record a decision: **Modify**, a new quantity, reason "Expedite open order instead". It
-  appears in the decision history; a second decision on the same run is refused. Download
-  the PO draft CSV.
-
-## 6. Agent trace (30 s) - Execution Trace
-
-* The timeline of nodes, including the forecast → critic → forecast loop for Hass Avocado.
-  Expand a step to show its inputs, outputs, reasoning and the LLM provider. Download the
-  JSON.
-
-## 7. Evaluation (1 min) - Insights
-
-* Rolling-origin hold-out (4 weekly origins, 80 cases): agent-selected MAE 6.72 vs 7.99 for
-  seasonal-naive, better on 66% of cases. Be honest: plain ARIMA (6.51) and the ensemble
-  (6.50) are slightly better than per-item selection.
-* Inventory simulation (56 days): 9 vs 75 stockout days, fill rate 99.5% vs 91.8%; total
-  simulated cost 3,919 vs 6,294 despite 139 vs 80 orders.
-* Critic rule coverage test: 11 designed scenarios, all flagged with acceptable verdicts;
-  the Risk Agent's signals alone would catch 18%. Same authors wrote rules and scenarios.
+| # | Page | Show | Say |
+|---|---|---|---|
+| 1 | Home | KPIs, recommended actions, the "simulated inventory" badge | "Planners reorder hundreds of products weekly. Forecasts alone aren't enough." |
+| 2 | Item Analysis > Forecast (White Sandwich Bread) | Forecast band, hold-out overlay, backtest table | "Each model is tested on past weeks; the best one is picked." |
+| 3 | Item Analysis > Risk (Hass Avocado) | Confidence gauge, HIGH risk, anomalies | "Low confidence means bigger safety stock." |
+| 4 | Item Analysis > Inventory (Ground Beef) | EXPEDITE, stock projection; what-if with lead time 12 days | "Every number has a formula; what-if re-checks the plan." |
+| 5 | Review & Approval | Approval inbox, riskiest first | "The Critic decides what needs a human." |
+| 6 | Review & Approval (Bananas) | NEEDS_HUMAN_REVIEW explanation | "Inventory said HOLD, but the open order arrives after stock runs out. The Critic caught it." |
+| 7 | Review & Approval (Hass Avocado) | Revision loop | "Models disagreed, so the Critic sent the forecast back once, then escalated." |
+| 8 | Review & Approval | Copilot: "What if lead time is 10 days?"; record a MODIFY decision; download the PO | "Answers come from the agents' numbers and are fact-checked." |
+| 9 | Execution Trace | Forecast → Critic → Forecast loop, step details | "Everything is traceable." |
+| 10 | Insights | Results | "9 vs 75 stockout days at lower cost; forecasts 16% better than baseline." |
 
 **Closing line:** "Numbers come from code, words from the LLM, and nothing reaches the
 planner unchecked."
+
+## Slide outline (10 slides)
+
+1. **Title:** StockPilot AI: agentic demand forecasting and reorder recommendations.
+2. **Problem:** weekly reorder decisions, uncertainty, and the cost of stockouts vs
+   overstock.
+3. **Scope:** one store, FOODS, 7-day horizon, human approval.
+4. **Data:** M5, stockout-aware cleaning, simulated inventory (say so clearly).
+5. **Architecture:** diagram from [architecture.md](architecture.md).
+6. **The agents and the Critic loop:** workflow diagram plus one line per agent.
+7. **Trust by design:** fact-checked LLM text, 14 Critic rules, traces, Planner Copilot.
+8. **Live demo** (table above).
+9. **Results:** forecast accuracy, stockouts and cost, Critic coverage, with the honest
+   caveats.
+10. **Limitations, next steps, Q&A.**
