@@ -157,9 +157,10 @@ Scored on 20 products against real sales the system had not seen
 | Stockout days (56-day simulation) | **19** | 75 |
 | Total simulated cost | **4,089** | 6,294 |
 
-Forecasts are 17% more accurate than the baseline, though plain ARIMA is about as good. The
-inventory policy prevents most stockouts at lower total cost, at the price of more frequent
-orders.
+Forecasts are 17% more accurate than the baseline, but always using plain ARIMA (6.51) or the
+ARIMA-Prophet ensemble (6.49) would be slightly better, so automatic model choice adds nothing
+here. The inventory policy prevents most stockouts at lower total cost, at the price of more
+frequent orders. Stock levels and costs are simulated.
 
 ## 📚 Documentation
 

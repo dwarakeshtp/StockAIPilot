@@ -34,7 +34,8 @@ Source: [evaluation_report.md](evaluation_report.md) (20 products).
 The agents beat the baseline by 17% and in 66% of cases, but per-product model selection
 did not beat simply using ARIMA or the ensemble.
 
-**Inventory** (56-day replay of real demand, simulated stock and costs):
+**Inventory** (56-day replay of real demand, simulated stock and costs; the agents' settings
+come only from data before the window):
 
 | | Agentic | Simple reorder rule |
 |---|---|---|
@@ -91,5 +92,6 @@ Fill in after the presentation:
 
 Cooperating agents with a Critic and a human decision step cut simulated stockouts from 75
 to 19 days at lower total cost, and every recommendation comes with a traceable,
-fact-checked explanation. The forecasting gain over plain ARIMA is small, which points to
-inventory policy and validation, not model selection, as where the agents add most value.
+fact-checked explanation. Per-product model choice did not beat always using plain ARIMA,
+which points to inventory policy and validation, not model selection, as where the agents
+add most value.

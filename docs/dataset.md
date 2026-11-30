@@ -5,9 +5,9 @@
 **Walmart M5** (Kaggle, 2020): daily unit sales for 3,049 products in 10 US stores, from
 2011 to 2016, with calendar events, SNAP (food-benefit) days and weekly prices.
 
-This project uses **one store (CA_1)** and **one category (FOODS)**: 1,437 products, with
-two years of history up to the forecast date. The real sales after that date are kept aside
-for evaluation only.
+This project uses **one store (CA_1)** and **one category (FOODS)**: 1,437 products. The
+database keeps the full history; the agents use the last two years up to the forecast date.
+The real sales after that date are kept aside for evaluation only.
 
 **Dates are moved to 2026.** On loading, every M5 date is shifted forward by 522 whole weeks
 (`data.date_shift_weeks` in `config/settings.yaml`), so the history ends on **2026-05-24**
@@ -34,8 +34,8 @@ up for readability.
 ## Cleaning
 
 * Missing days are filled with zero sales and flagged.
-* **Empty shelves vs no demand:** a run of 7+ zero-sales days on a normally busy product is
-  treated as a likely stockout and left out of model training, because zero sales there
+* **Empty shelves vs no demand:** a run of 7+ zero-sales days on a product that usually
+  sells 3+ units on the days it sells is treated as a likely stockout and left out of model training, because zero sales there
   doesn't mean zero demand.
 * Each product gets a **data-quality score** (0-1); below 0.8 the Critic warns about it.
 
@@ -47,7 +47,8 @@ yearly seasonality, M5 events as holidays, and SNAP days and price changes as ex
 | Purpose | Data |
 |---|---|
 | Choosing a model | Rolling backtest over the last 4 weeks of history |
-| Evaluation | Real sales after each forecast date, never used for training |
+| Forecast evaluation | Real sales after each forecast date, never used for training |
+| Inventory simulation | The last 56 days of history, replayed; the agents' settings come only from earlier data |
 
 ## Simulated inventory
 

@@ -48,9 +48,9 @@ flowchart LR
 ### Forecast Agent
 
 Scores **ARIMA** and **Prophet** on a rolling backtest (4 folds × 7 days; MAE, RMSE, MAPE,
-WAPE) and keeps the one with the lower MAE. A **seasonal-naive** model is backtested too, but
-only as a yardstick for forecast skill; it is never selected. It returns a 7-day forecast with
-an 80% interval. If the Critic asks it to switch to the ensemble, it
+WAPE) and keeps the one with the lower MAE. A **seasonal-naive** model ("same as last week")
+is backtested too, as a yardstick for forecast skill; it is used only if both ARIMA and
+Prophet produce implausible forecasts. It returns a 7-day forecast with an 80% interval. If the Critic asks it to switch to the ensemble, it
 agrees only when the ensemble backtests no more than 5% worse.
 
 ### Risk & Uncertainty Agent
@@ -74,8 +74,10 @@ above recent demand, raises the risk one level. Risk inflates safety stock: ×1.
 | Order quantity | μ·(L + 7) + safety stock − inventory position, rounded to pack size and MOQ |
 
 μ = mean forecast demand, σ = backtest RMSE × risk factor, L = lead time, z from the 95%
-service level. **EXPEDITE** if stock runs out within the lead time, **REORDER** if the
-inventory position is at or below the reorder point, otherwise **HOLD**.
+service level. If the inventory position is at or below the reorder point, it orders:
+**EXPEDITE** when stock would run out before a new order could arrive, otherwise **REORDER**.
+Above the reorder point it says **HOLD** (the Critic still escalates a HOLD whose stock runs
+out before an open order arrives).
 
 ### Critic Agent
 
@@ -110,7 +112,8 @@ same checks as the Critic's explanation, or fall back to a template.
 ## 4. Data and storage
 
 On first start, `init_db` loads M5 into SQLite: the whole CA_1 FOODS category from
-`data/raw/` (1,437 products) if present, otherwise the committed 12-product sample.
+`data/raw/` (1,437 products) if present, otherwise the committed 12-product sample. All
+dates are shifted to 2026 on load (see [dataset.md](dataset.md)).
 
 | Table | Holds |
 |---|---|
