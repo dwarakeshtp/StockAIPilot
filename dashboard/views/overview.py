@@ -416,8 +416,8 @@ period_days = {"Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90}[selecte
 
 steps = [
     ("Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "🎛️"),
+    ("Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊"),
     ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️"),
-    ("Monitor & Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊"),
 ]
 step_columns = st.columns(3, gap="medium")
 for number, (col, (title, subtitle, bg, fg, symbol)) in enumerate(
