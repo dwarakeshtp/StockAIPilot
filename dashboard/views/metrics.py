@@ -5,7 +5,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.components.charts import metrics_comparison_figure
 from dashboard.components.state import api, get_product, results
 
 st.markdown("""
@@ -260,7 +259,7 @@ if not frame.empty:
         ("⌁", "Average MAE", "mae", "number", "#0b9877"),
         ("▥", "Average RMSE", "rmse", "number", "#d97706"),
     ]
-    for col, (icon, label, metric, kind, accent) in zip(metric_cards, metric_info):
+    for col, (icon, label, metric, kind, accent) in zip(metric_cards, metric_info, strict=False):
         value = selected_avg.get(metric)
         shown = _fmt(value, kind) if value is not None else "—"
         _kpi(col, icon, label, shown, "Lower error is better", accent, "#f1f5f9")
@@ -326,7 +325,7 @@ if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
         spec for spec in metric_specs
         if spec[0] in agentic and spec[0] in naive
     ]
-    for col, (field, label, kind, lower_is_better, icon, accent) in zip(cards, available_specs):
+    for col, (field, label, kind, lower_is_better, icon, accent) in zip(cards, available_specs, strict=False):
         actual, baseline = float(agentic[field]), float(naive[field])
         delta = actual - baseline
         if kind == "percent":
@@ -376,17 +375,16 @@ if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
     chart_rows = [st.columns(2, gap="medium") for _ in range((len(chart_specs) + 1) // 2)]
     for index, (field, title, unit) in enumerate(chart_specs):
         col = chart_rows[index // 2][index % 2]
-        with col:
-            with st.container(border=True):
-                st.markdown(
-                    f'<div style="font-size:.78rem;font-weight:850;color:#263b55;margin-bottom:2px">{title}</div>',
-                    unsafe_allow_html=True,
-                )
-                st.plotly_chart(
-                    _impact_chart(field, title, agentic, naive, unit),
-                    use_container_width=True,
-                    config={"displayModeBar": False, "responsive": True},
-                )
+        with col, st.container(border=True):
+            st.markdown(
+                f'<div style="font-size:.78rem;font-weight:850;color:#263b55;margin-bottom:2px">{title}</div>',
+                unsafe_allow_html=True,
+            )
+            st.plotly_chart(
+                _impact_chart(field, title, agentic, naive, unit),
+                use_container_width=True,
+                config={"displayModeBar": False, "responsive": True},
+            )
 
     by_item = pd.DataFrame(sim.get("by_item", []))
     if not by_item.empty:
@@ -409,7 +407,7 @@ if scen:
         ("Grounding pass", scen.get("grounding_pass_rate"), "Grounded recommendation checks"),
         ("Scenarios", scen.get("n_scenarios"), "Injected test scenarios"),
     ]
-    for col, (label, value, note) in zip(scenario_cols, scenario_metrics):
+    for col, (label, value, note) in zip(scenario_cols, scenario_metrics, strict=False):
         shown = f"{value:.0%}" if isinstance(value, (int, float)) and label != "Scenarios" else (f"{int(value):,}" if value is not None else "—")
         _kpi(col, "✓", label, shown, note, "#0b9877", "#e7f7f2")
     without_critic = scen.get("recall_without_critic")

@@ -154,6 +154,16 @@ def test_recommendations_decisions_and_po(client) -> None:
     assert client.get("/purchase-orders/draft", params={"format": "json"}).json()[0][
         "quantity"] == rec["quantity"] + 6
 
+    # One decision per recommendation.
+    again = client.post("/decisions", json={"run_id": rec["run_id"], "decision": "APPROVED"})
+    assert again.status_code == 409 and "already MODIFIED" in again.json()["detail"]
+
+    # A re-run supersedes the decision: it is PENDING again and leaves the PO draft.
+    assert client.post("/runs", json={"item_id": rec["item_id"]}).status_code == 200
+    rerun = {r["item_id"]: r for r in client.get("/recommendations").json()}
+    assert rerun[rec["item_id"]]["decision"] == "PENDING"
+    assert client.get("/purchase-orders/draft", params={"format": "json"}).json() == []
+
 
 def test_evaluation_endpoints(client) -> None:
     assert client.get("/evaluation/summary").status_code == 404
@@ -170,3 +180,17 @@ def test_uninitialised_database_returns_503(tmp_path) -> None:
         assert test_client.get("/system/info").status_code == 503
         assert test_client.post("/jobs", json={"all_demo": True}).status_code == 503
     services.close()
+
+
+def test_copilot_and_config_endpoints(client, item) -> None:
+    answer = client.post("/copilot/ask", json={"question": "What if lead time is 12 days?",
+                                               "item_id": item})
+    assert answer.status_code == 200
+    body = answer.json()
+    assert body["tool"] == "what_if" and body["facts"]["changes"] == {"lead_time_days": 12.0}
+    assert client.get(f"/runs/{body['run_id']}").json()["overrides"] == {"lead_time_days": 12.0}
+    assert client.post("/copilot/ask", json={"question": "?"}).status_code == 422
+
+    config = client.get("/system/config").json()
+    assert config["forecast"]["horizon"] == 7
+    assert config["llm"]["openrouter_api_key"] in (None, "configured")

@@ -45,3 +45,20 @@ def system_info(services: Svc) -> SystemInfo:
 def system_graph(services: Svc) -> dict[str, str]:
     """Mermaid source of the compiled LangGraph pipeline."""
     return {"mermaid": pipeline_mermaid(services.pipeline.runner.deps)}
+
+
+SECRET_FIELDS = ("openrouter_api_key", "cohere_api_key")
+MASK = "configured"
+
+
+@router.get("/system/config")
+def system_config(services: Svc) -> dict:
+    """The backend's effective settings, with API keys masked as ``"configured"``.
+
+    The dashboard shows these instead of reading its own copy of the config, so the
+    settings page always describes the backend that produced the results.
+    """
+    config = services.settings.model_dump(mode="json")
+    for field in SECRET_FIELDS:
+        config["llm"][field] = MASK if config["llm"].get(field) else None
+    return config

@@ -9,6 +9,7 @@ data:
   store_id: CA_1
   state_id: CA
   category: FOODS
+  # Demo items: the 12 curated catalogue profiles first, then a demand-profile mix.
   n_items: 20
   history_days: 730
   # Leave empty to auto-select a volume mix of items from the category.
@@ -30,6 +31,8 @@ forecast:
   arima_seasonal_order: [1, 0, 1]
   prophet_uncertainty_samples: 300
   selection_metric: mae
+  # Critic ensemble requests are declined if the ensemble backtests >5% worse.
+  revision_tolerance: 0.05
 
 risk:
   lookback_days: 90
@@ -89,7 +92,7 @@ database:
   url: sqlite:///data/db/stockpilot.db
   # Load the M5 CSVs into the database when the API starts and the DB is empty.
   init_on_startup: true
-  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 20-item seed.
+  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 12-item seed.
   init_source: auto
 
 # Speed-ups that never change results. Override max_workers with STOCKPILOT_MAX_WORKERS.

@@ -195,15 +195,23 @@ class PipelineService:
         return rows
 
     def po_draft(self) -> list[dict[str, Any]]:
-        """Purchase-order lines from the latest non-rejected decisions with quantity > 0."""
+        """Purchase-order lines from approved or modified decisions with quantity > 0.
+
+        Only decisions on the *current* recommendation count (same rule as
+        :meth:`recommendations`): once an item is re-run, a decision on the older
+        run is superseded and its quantity must not reach the purchase order.
+        Unit costs come from the run the planner actually decided on.
+        """
         latest = self.latest()
         lines = []
         for d in self.decision_store.latest_by_item().values():
             if d.decision == DecisionType.REJECTED or d.final_qty <= 0:
                 continue
-            product = self.repository.product(d.item_id)
             run = latest.get(d.item_id)
-            unit_cost = run.inventory.params.unit_cost if run else None
+            if run is None or run.run_id != d.run_id:
+                continue
+            product = self.repository.product(d.item_id)
+            unit_cost = run.inventory.params.unit_cost
             lines.append({
                 "item_id": d.item_id, "product": product.name, "department": product.department,
                 "quantity": d.final_qty, "unit_cost": unit_cost,

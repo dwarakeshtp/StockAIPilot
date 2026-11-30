@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+
 import pandas as pd
 import streamlit as st
 
@@ -10,7 +11,11 @@ from dashboard.components.api_client import ApiError
 from dashboard.components.charts import inventory_projection_figure
 from dashboard.components.formatting import action_badge, verdict_badge
 from dashboard.components.state import (
-    api, get_product, get_settings, selected_result, what_if_results,
+    api,
+    get_product,
+    get_settings,
+    selected_result,
+    what_if_results,
 )
 
 st.markdown(
@@ -78,8 +83,8 @@ st.markdown(
 )
 
 st.markdown(
-    f'<div class="ip-title">Inventory planning</div>'
-    f'<div class="ip-sub">Replenishment recommendation, projected stock and planning assumptions</div>',
+    '<div class="ip-title">Inventory planning</div>'
+    '<div class="ip-sub">Replenishment recommendation, projected stock and planning assumptions</div>',
     unsafe_allow_html=True,
 )
 st.markdown("")

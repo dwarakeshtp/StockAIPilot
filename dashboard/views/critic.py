@@ -3,15 +3,88 @@
 from __future__ import annotations
 
 import html
+
 import pandas as pd
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
+from dashboard.components.copilot import render_copilot
 from dashboard.components.formatting import (
-    SEVERITY_ICONS, action_badge, risk_badge, verdict_badge,
+    SEVERITY_ICONS,
+    action_badge,
+    risk_badge,
+    verdict_badge,
 )
-from dashboard.components.state import api, get_product, product_label, selected_result
+from dashboard.components.state import (
+    ITEM_KEY,
+    api,
+    get_product,
+    product_label,
+    selected_result,
+)
 from src.orchestration.decisions import DecisionType
+
+VERDICT_ORDER = {"NEEDS_HUMAN_REVIEW": 0, "APPROVED_WITH_WARNINGS": 1, "APPROVED": 2}
+BULK_REASON = "Approved from the inbox (Critic verdict allowed bulk approval)"
+
+
+def _open_item(item_id: str) -> None:
+    """Callback: select ``item_id`` for detailed review (runs before the rerun)."""
+    st.session_state[ITEM_KEY] = item_id
+
+
+def _render_inbox(recs: list[dict]) -> None:
+    """Pending recommendations, riskiest first, with bulk approval of clean ones."""
+    pending = [r for r in recs if r["decision"] == "PENDING"]
+    st.markdown('<div class="ra-title">Approval inbox</div>'
+                f'<div class="ra-sub">{len(pending)} pending of {len(recs)} recommendations · '
+                'items needing human review are listed first.</div>', unsafe_allow_html=True)
+    if not pending:
+        st.success("Nothing is waiting for a decision.", icon=":material/task_alt:")
+        return
+    pending.sort(key=lambda r: (VERDICT_ORDER.get(r["verdict"], 3),
+                                -(r["stockout_probability"] or 0)))
+    frame = pd.DataFrame([{
+        "approve": False, "product": r["product_name"], "item_id": r["item_id"],
+        "verdict": r["verdict"], "action": r["action"], "quantity": r["quantity"],
+        "order_value": r["order_value"], "risk": r["risk_level"],
+        "stockout_probability": r["stockout_probability"],
+    } for r in pending])
+    edited = st.data_editor(
+        frame, hide_index=True, use_container_width=True, key="inbox_editor",
+        disabled=[c for c in frame.columns if c != "approve"],
+        column_config={
+            "approve": st.column_config.CheckboxColumn(
+                "Approve", help="Bulk approval is limited to recommendations the Critic "
+                                "approved. NEEDS_HUMAN_REVIEW items must be reviewed one by one."),
+            "order_value": st.column_config.NumberColumn("Order value", format="$%.2f"),
+            "stockout_probability": st.column_config.ProgressColumn(
+                "Stockout risk", min_value=0.0, max_value=1.0, format="percent"),
+        },
+    )
+    run_ids = {r["item_id"]: r["run_id"] for r in pending}
+    picked = edited[edited["approve"]]
+    blocked = picked[picked["verdict"] == "NEEDS_HUMAN_REVIEW"]
+    approve_col, pick_col, open_col = st.columns([1.2, 2, 0.8], vertical_alignment="bottom")
+    if approve_col.button(f"Approve selected ({len(picked)})", type="primary",
+                          disabled=picked.empty, use_container_width=True):
+        if not blocked.empty:
+            st.error("Open these items for individual review instead of bulk approval: "
+                     + ", ".join(blocked["product"]))
+        else:
+            failed = []
+            for item_id in picked["item_id"]:
+                try:
+                    api().record_decision(run_ids[item_id], DecisionType.APPROVED, BULK_REASON)
+                except ApiError as exc:
+                    failed.append(f"{item_id}: {exc.detail}")
+            for message in failed:
+                st.error(message)
+            if not failed:
+                st.rerun()
+    choice = pick_col.selectbox("Review one item in detail", list(run_ids),
+                                format_func=product_label, key="inbox_pick")
+    open_col.button("Open", on_click=_open_item, args=(choice,), use_container_width=True)
 
 
 st.markdown(
@@ -48,10 +121,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+recommendations = api().recommendations()
+_render_inbox(recommendations)
+st.divider()
+
 result = selected_result()
 if result is None:
     st.info("No agent results for this item yet. Use **Run item** or **Run all** in the sidebar.")
     st.stop()
+current_decision = next((r for r in recommendations if r["run_id"] == result.run_id
+                         and r["decision"] != "PENDING"), None)
 
 critic = result.critic
 rec = critic.recommendation
@@ -121,11 +200,10 @@ with st.container(border=True):
     st.markdown(critic.explanation, unsafe_allow_html=False)
     st.caption(f"Explanation source: {critic.explanation_source}")
     if not critic.grounding_passed:
-        st.warning(
-            "The generated explanation did not pass grounding validation. "
-            f"Unsupported numbers: {', '.join(critic.ungrounded_numbers[:5])}. "
-            "A template explanation was used instead."
-        )
+        detail = next((step.removeprefix("Fallback detail: ") for step in critic.reasoning
+                       if step.startswith("Fallback detail: ")), "")
+        st.warning("The LLM explanation failed validation, so a template explanation is "
+                   f"shown instead. {detail}")
     if result.revision_count:
         st.success(
             f"The Critic requested {result.revision_count} forecast revision(s). "
@@ -182,35 +260,47 @@ st.markdown(
     'replenishment. A reason is required for modified or rejected decisions.</div>',
     unsafe_allow_html=True,
 )
-with st.form("decision"):
-    choice = st.radio("Decision", [d.value for d in DecisionType], horizontal=True)
-    qty = st.number_input(
-        "Final quantity (only used when MODIFIED)",
-        min_value=0,
-        value=int(rec.quantity),
-        step=max(result.inventory.params.pack_size, 1),
-        help=f"Recommended: {rec.quantity} units. APPROVED keeps it, REJECTED sets it to 0.",
-    )
-    reason = st.text_area(
-        "Decision reason",
-        placeholder="e.g. Supplier confirmed a shorter lead time",
-        help="Optional for APPROVED; required for MODIFIED and REJECTED.",
-    )
-    reviewer = st.text_input("Reviewer", value="planner")
-    submitted = st.form_submit_button("Submit planner decision", type="primary",
-                                      use_container_width=True)
-    if submitted:
-        try:
-            decision = api().record_decision(
-                result.run_id, DecisionType(choice), reason.strip(),
-                final_qty=int(qty), reviewer=reviewer or "planner",
-            )
-            st.success(
-                f"Recorded {decision.decision.value} for "
-                f"{product_label(decision.item_id)} (final quantity {decision.final_qty})."
-            )
-        except ApiError as exc:
-            st.error(f"Decision not recorded: {exc.detail}")
+st.markdown('<div class="ra-title">Ask the Planner Copilot</div>'
+            '<div class="ra-sub">Questions are answered by one tool call on the stored agent '
+            'results; numbers are checked before an answer is shown.</div>',
+            unsafe_allow_html=True)
+render_copilot(result.item_id, key="review_copilot")
+st.markdown("")
+
+if current_decision is not None:
+    st.info(f"This recommendation was already **{current_decision['decision']}** "
+            f"(final quantity {current_decision['final_qty']}). Re-run the item to get a new "
+            "recommendation to decide on.", icon=":material/lock:")
+else:
+    with st.form("decision"):
+        choice = st.radio("Decision", [d.value for d in DecisionType], horizontal=True)
+        qty = st.number_input(
+            "Final quantity (only used when MODIFIED)",
+            min_value=0,
+            value=int(rec.quantity),
+            step=max(result.inventory.params.pack_size, 1),
+            help=f"Recommended: {rec.quantity} units. APPROVED keeps it, REJECTED sets it to 0.",
+        )
+        reason = st.text_area(
+            "Decision reason",
+            placeholder="e.g. Supplier confirmed a shorter lead time",
+            help="Optional for APPROVED; required for MODIFIED and REJECTED.",
+        )
+        reviewer = st.text_input("Reviewer", value="planner")
+        submitted = st.form_submit_button("Submit planner decision", type="primary",
+                                          use_container_width=True)
+        if submitted:
+            try:
+                decision = api().record_decision(
+                    result.run_id, DecisionType(choice), reason.strip(),
+                    final_qty=int(qty), reviewer=reviewer or "planner",
+                )
+                st.success(
+                    f"Recorded {decision.decision.value} for "
+                    f"{product_label(decision.item_id)} (final quantity {decision.final_qty})."
+                )
+            except ApiError as exc:
+                st.error(f"Decision not recorded: {exc.detail}")
 
 # Decision audit trail and purchase-order export.
 history = api().decisions()

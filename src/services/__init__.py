@@ -11,6 +11,7 @@ from src.config.settings import Settings
 from src.db.engine import get_engine
 from src.db.repository import SQLiteRepository
 from src.db.stores import JobStore, RunStore, SQLDecisionStore
+from src.services.copilot import PlannerCopilot
 from src.services.decisions import DecisionService
 from src.services.evaluation import EvaluationService
 from src.services.jobs import JobService
@@ -28,6 +29,7 @@ class Services:
     jobs: JobService
     decisions: DecisionService
     evaluation: EvaluationService
+    copilot: PlannerCopilot
 
     @classmethod
     def build(cls, settings: Settings, engine: Engine | None = None,
@@ -42,6 +44,7 @@ class Services:
             jobs=JobService(pipeline, JobStore(engine)),
             decisions=DecisionService(decisions, runs),
             evaluation=EvaluationService(settings, repository, runs),
+            copilot=PlannerCopilot(pipeline, pipeline.runner.deps.llm),
         )
 
     def close(self) -> None:

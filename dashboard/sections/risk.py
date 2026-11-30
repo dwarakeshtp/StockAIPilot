@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import html
+
 import pandas as pd
 import streamlit as st
 
 from dashboard.components.charts import anomaly_figure, components_figure, confidence_gauge
-from dashboard.components.formatting import risk_badge
 from dashboard.components.state import get_history, get_product, require_result
-
 
 st.markdown("""
 <style>
@@ -75,7 +74,7 @@ with right:
 st.markdown('<div class="ra-section">Risk signals</div>',unsafe_allow_html=True)
 signals=[("Recent demand spike",risk.spike_detected,"Recent sales materially above baseline"),("Recent demand drop",risk.drop_detected,"Recent sales materially below baseline"),("Forecast spike",risk.forecast_spike,"Forecast above recent demand pattern")]
 signal_cols=st.columns(3,gap="medium")
-for col,(label,active,detail) in zip(signal_cols,signals):
+for col,(label,active,detail) in zip(signal_cols,signals, strict=False):
     with col:
         color="#dc454f" if active else "#159b62"
         state="Detected" if active else "Not detected"

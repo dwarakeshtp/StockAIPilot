@@ -16,7 +16,7 @@ from fastapi.responses import RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
 from src.api.errors import register_error_handlers
-from src.api.routers import decisions, evaluation, items, jobs, runs, system
+from src.api.routers import copilot, decisions, evaluation, items, jobs, runs, system
 from src.config.settings import Settings, load_settings
 from src.db.loader import init_db
 from src.logging.logger import configure_logging, get_logger
@@ -96,7 +96,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         )
         return response
 
-    for module in (system, items, runs, jobs, decisions, evaluation):
+    for module in (system, items, runs, jobs, decisions, evaluation, copilot):
         app.include_router(module.router)
 
     @app.get("/", include_in_schema=False)

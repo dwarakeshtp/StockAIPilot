@@ -53,7 +53,8 @@ def test_trace_json_written(result: PipelineResult) -> None:
 
 def test_revision_loop_reruns_forecast(settings, repository) -> None:
     critic = settings.critic.model_copy(update={"model_disagreement_threshold": -1.0})
-    forced = settings.model_copy(update={"critic": critic})
+    lenient = settings.forecast.model_copy(update={"revision_tolerance": 100.0})
+    forced = settings.model_copy(update={"critic": critic, "forecast": lenient})
     out = PipelineRunner(forced, repository=repository).run_item(repository.item_ids[0])
     nodes = [t.node for t in out.trace]
     assert nodes == MAIN_NODES + ["forecast", "risk", "inventory", "critic"]
@@ -125,3 +126,23 @@ def test_decision_store_raises_plain_messages(tmp_path, result) -> None:
         store.record(result, DecisionType.MODIFIED, "same qty",
                      final_qty=result.critic.recommendation.quantity)
     assert store.load() == []
+
+
+def test_failed_node_saves_partial_trace(settings, repository, monkeypatch) -> None:
+    from src.orchestration.tracing import NodeFailedError
+
+    runner = PipelineRunner(settings, repository=repository)
+
+    def boom(*args, **kwargs):
+        raise ValueError("bad inventory input")
+
+    monkeypatch.setattr(runner.deps.inventory_agent, "run", boom)
+    with pytest.raises(NodeFailedError) as info:
+        runner.run_item(repository.item_ids[0])
+    assert isinstance(info.value.__cause__, ValueError)
+    traces = sorted(settings.outputs.traces_dir.glob("run-*.json"))
+    payload = json.loads(traces[-1].read_text())
+    assert payload["status"] == "error"
+    assert [s["node"] for s in payload["steps"]] == MAIN_NODES[:6]
+    assert payload["steps"][-1]["status"] == "error"
+    assert "bad inventory input" in payload["steps"][-1]["error"]

@@ -20,7 +20,7 @@ from src.orchestration.graph import (
     build_what_if_graph,
 )
 from src.orchestration.parallel import ItemCallback, PipelinePool
-from src.orchestration.tracing import save_trace
+from src.orchestration.tracing import NodeFailedError, save_failed_trace, save_trace
 from src.utils.ids import new_run_id, utc_now
 
 logger = get_logger(__name__)
@@ -67,12 +67,20 @@ class PipelineRunner:
         """Run the full graph for one item, save its trace and return the result."""
         run_id = new_run_id()
         bind_context(run_id=run_id, item_id=item_id)
+        state: dict[str, Any] = {}
         try:
-            state = self.graph.invoke(
+            # Stream the state so the steps completed before a failure can be saved.
+            for state in self.graph.stream(  # noqa: B007 - the last state is the result
                 {"run_id": run_id, "item_id": item_id, "overrides": overrides or {},
                  "revision_count": 0, "revision_request": None, "trace": []},
-                config={"recursion_limit": 30},
-            )
+                config={"recursion_limit": 30}, stream_mode="values",
+            ):
+                pass
+        except NodeFailedError as exc:
+            path = save_failed_trace(run_id, item_id, [*state.get("trace", []), exc.entry],
+                                     str(exc), self.settings.outputs.traces_dir, overrides)
+            logger.error("run_failed", run_id=run_id, item_id=item_id, trace=str(path))
+            raise
         finally:
             clear_context()
         result = PipelineResult(

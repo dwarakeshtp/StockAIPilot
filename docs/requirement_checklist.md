@@ -44,7 +44,7 @@ Status of each requirement, with where it is implemented or evidenced.
 
 ### Critic Agent (Capstone Excellence)
 
-- [x] Validate recommendations - 13 rules, `src/agents/validation_rules.py`
+- [x] Validate recommendations - 14 rules, `src/agents/validation_rules.py`
 - [x] Generate reasoning summary - `CriticOutput.summary` and grounded explanation
 - [x] Explain agent decisions - LLM or template explanation, plus per-agent narratives (one batched LLM call per decision)
 

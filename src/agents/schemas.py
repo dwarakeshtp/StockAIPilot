@@ -95,6 +95,7 @@ class ForecastOutput(BaseModel):
     arima_order: tuple[int, int, int] | None = None
     backtest: list[BacktestPoint] = Field(default_factory=list)
     revision_applied: RevisionHint | None = None
+    revision_declined: bool = False
     reasoning: list[str] = Field(default_factory=list)
     narrative: str | None = None
 

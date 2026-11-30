@@ -23,8 +23,12 @@ the holiday table and an optional `RevisionRequest`.
    scored from the same folds.
 3. **Plausibility filter.** Models whose forecasts are non-finite or more than 10× the
    history maximum are excluded.
-4. **Selection.** The lowest MAE among ARIMA and Prophet wins. On revision, `USE_ENSEMBLE`
-   switches to the ensemble and `USE_ALTERNATIVE_MODEL` switches to the other model.
+4. **Selection.** The lowest MAE among ARIMA and Prophet wins. On revision,
+   `USE_ALTERNATIVE_MODEL` (raised for invalid forecasts) always switches to the other
+   model. `USE_ENSEMBLE` switches to the ensemble only if its backtest metric is no more
+   than `forecast.revision_tolerance` (5%) worse than the current model's; otherwise the
+   agent **declines** the revision, keeps its model, records why in its reasoning and sets
+   `revision_declined`. A Critic request can therefore not make the forecast worse.
 5. **Outputs.** A 7-day forecast with an 80% interval, metrics for every model, skill
    versus naive, ARIMA/Prophet agreement on the 7-day total, and backtest points for
    charts.
@@ -93,6 +97,7 @@ service level (default 0.95).
 | `forecast_accuracy` | Backtest WAPE > 0.6 | WARNING | Revise: ensemble if it backtests better |
 | `model_disagreement` | ARIMA and Prophet 7-day totals differ by more than 35% | WARNING | Revise: ensemble |
 | `no_skill_vs_naive` | Selected model is no better than seasonal-naive | WARNING | - |
+| `no_backtest_data` | No scorable backtest points (e.g. long zero-sales streak); Inventory then uses σ = √mean demand | WARNING | Escalates |
 | `excessive_order` | Cover after the order arrives is more than 30 days | WARNING | - |
 | `safety_stock_sanity` | SS > 1.5 × lead-time demand | WARNING | - |
 | `risk_action_mismatch` | HIGH risk with HOLD while stockout probability > 0.2 | WARNING | Escalates |
@@ -120,15 +125,41 @@ re-planned inventory. The grounding check (`src/agents/grounding.py`) runs on ea
 separately. It extracts every number from the text; each must match a fact within
 max(0.5, 2%), or a fact × 100 for percentages, after dates and SKU codes are stripped. A
 failing explanation falls back to a deterministic template, and a failing narrative is
-dropped. A plain-text reply is treated as the explanation. `grounding_passed` and
-`explanation_source` are recorded.
+dropped. A plain-text reply is treated as the explanation. Numbers alone are a weak check
+(a wrong action word contains no number), so the explanation must also state the
+recommended action and, for an order, the exact quantity
+(`check_decision_consistency`); otherwise the template is used. `grounding_passed` and
+`explanation_source` are recorded, and the reason for any fallback is in the reasoning.
 
 ## 5. Agent collaboration
 
 * **Forward flow.** Forecast feeds Risk (accuracy, interval, agreement), Risk feeds
   Inventory (uncertainty multiplier), and all three feed the Critic.
 * **Feedback loop.** The Critic sends a `RevisionRequest` back to the Forecast Agent, at
-  most once, so every run terminates.
+  most once, so every run terminates. The Forecast Agent may decline a request that would
+  make its backtest worse; the declined request is visible in the trace.
+* **Failure tracing.** If a node raises, the steps completed so far plus an `error` step
+  are saved to `outputs/traces/<run_id>.json` before the error propagates.
 * **Human in the loop.** The Critic's verdict sets the planner's review priority. Every
   decision (Approve, Modify with quantity and reason, Reject with reason) is logged with
   the run id.
+
+## 6. Planner Copilot - `src/services/copilot.py`
+
+A small router agent on top of the four agents, exposed as `POST /copilot/ask` and as a chat
+panel on the Review and Home pages.
+
+1. **Plan.** The LLM picks one tool and its arguments as JSON. Without an LLM, or when the
+   reply is not a valid plan, a deterministic keyword parser routes the question
+   ("what if lead time is 10 days", "which high risk items are pending", "why ...").
+2. **Act.** One tool call on the real services:
+   * `explain` - the latest recommendation of an item, its rationale and key risks;
+   * `what_if` - re-plans the item through the what-if graph (Inventory -> Critic) with the
+     parsed overrides and compares before and after;
+   * `list` - recommendations filtered by risk level, action or decision status.
+3. **Answer.** The LLM phrases the tool result from FACTS only. The answer must pass the
+   numeric grounding check and state the right action and quantity, or a template answer
+   is returned. Every step is returned to the UI ("How the copilot answered").
+
+Design limits (POC): one tool call per question, no conversation memory, and what-if
+answers are scenarios only; decisions are still recorded by the planner on the Review page.

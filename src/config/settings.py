@@ -73,6 +73,9 @@ class ForecastSettings(BaseModel):
     arima_seasonal_order: tuple[int, int, int] = (1, 0, 1)
     prophet_uncertainty_samples: int = 300
     selection_metric: Literal["mae", "rmse", "wape"] = "mae"
+    # A Critic request to switch to the ensemble is declined when the ensemble's
+    # backtest metric is more than this fraction worse than the current model's.
+    revision_tolerance: float = Field(default=0.05, ge=0.0)
 
 
 class RiskWeights(BaseModel):

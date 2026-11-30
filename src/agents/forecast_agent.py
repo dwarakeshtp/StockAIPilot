@@ -151,7 +151,16 @@ class ForecastAgent(BaseAgent):
         value = getattr(result.metrics, self.settings.forecast.selection_metric)
         return float("inf") if value is None or not np.isfinite(value) else float(value)
 
-    def _select(self, run: _ModelRun, revision: RevisionRequest | None) -> tuple[str, list[str]]:
+    def _select(self, run: _ModelRun,
+                revision: RevisionRequest | None) -> tuple[str, list[str], bool]:
+        """Pick the model; returns ``(model, reasoning notes, revision_declined)``.
+
+        A Critic request for the ensemble is honoured only when the ensemble does not
+        backtest worse than the current model by more than ``revision_tolerance``:
+        a revision that makes the forecast worse is declined and the agent says why.
+        Requests for an alternative model (raised for invalid forecasts) are always
+        honoured.
+        """
         valid = [m for m in PRIMARY_MODELS if m not in run.invalid]
         ranked = sorted(valid, key=lambda m: self._metric(run.backtests[m])) or [NAIVE_NAME]
         metric = self.settings.forecast.selection_metric.upper()
@@ -164,14 +173,26 @@ class ForecastAgent(BaseAgent):
             notes.append(f"Excluded implausible forecasts from: {sorted(run.invalid)}.")
         if revision is None:
             notes.append(f"Selected {ranked[0]} (lowest backtest {metric} among ARIMA/Prophet).")
-            return ranked[0], notes
+            return ranked[0], notes, False
         if revision.hint == RevisionHint.USE_ENSEMBLE:
-            notes.append(f"Critic requested ensemble: {revision.reason}")
-            return ENSEMBLE_NAME, notes
+            previous = (revision.previous_model if revision.previous_model in run.backtests
+                        else ranked[0])
+            current, ensemble = (self._metric(run.backtests[previous]),
+                                 self._metric(run.backtests[ENSEMBLE_NAME]))
+            tolerance = self.settings.forecast.revision_tolerance
+            if previous != ENSEMBLE_NAME and ensemble > current * (1 + tolerance):
+                notes.append(
+                    f"Critic requested ensemble ({revision.reason}) - declined: ensemble "
+                    f"backtest {metric} {ensemble:.2f} is worse than {previous} {current:.2f} "
+                    f"(tolerance {tolerance:.0%}); keeping {previous}.")
+                return previous, notes, True
+            notes.append(f"Critic requested ensemble: {revision.reason} Accepted (ensemble "
+                         f"backtest {metric} {ensemble:.2f} vs {previous} {current:.2f}).")
+            return ENSEMBLE_NAME, notes, False
         alternatives = [m for m in (*ranked, ENSEMBLE_NAME) if m != revision.previous_model]
         notes.append(f"Critic requested alternative model ({revision.reason}); "
                      f"switching to {alternatives[0]}.")
-        return alternatives[0], notes
+        return alternatives[0], notes, False
 
     @staticmethod
     def narrative_facts(output: ForecastOutput) -> dict[str, Any]:
@@ -219,7 +240,7 @@ class ForecastAgent(BaseAgent):
             A validated :class:`ForecastOutput`.
         """
         run = self._run_models(item_id, features, future, holidays)
-        model_used, reasoning = self._select(run, revision)
+        model_used, reasoning, declined = self._select(run, revision)
         reasoning.insert(0, f"ARIMA order selected by AIC: {run.arima_order} x "
                             f"{self.settings.forecast.arima_seasonal_order}"
                             f"[{self.settings.forecast.seasonal_period}].")
@@ -262,7 +283,8 @@ class ForecastAgent(BaseAgent):
             model_agreement_pct=round(agreement, 4),
             arima_order=run.arima_order,
             backtest=backtest,
-            revision_applied=revision.hint if revision else None,
+            revision_applied=revision.hint if revision and not declined else None,
+            revision_declined=declined,
             reasoning=reasoning,
         )
         output.narrative = self.narrate_output(output)

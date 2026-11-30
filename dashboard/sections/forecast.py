@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+
 import pandas as pd
 import streamlit as st
 
@@ -85,7 +86,9 @@ st.markdown(
 model_name = str(fc.model_used).replace("_", " ").title()
 revision_note = (
     f"Adjusted after Critic review · {str(fc.revision_applied).replace('_', ' ').title()}"
-    if fc.revision_applied else "Selected from rolling-origin backtests"
+    if fc.revision_applied
+    else "Critic revision declined (ensemble backtested worse)" if fc.revision_declined
+    else "Selected from rolling-origin backtests"
 )
 st.markdown(
     f'<div class="fc-hero"><div><div class="fc-eyebrow">Demand intelligence / Forecast workspace</div>'
@@ -93,11 +96,16 @@ st.markdown(
     f'</div><div class="fc-live">● Forecast ready</div></div>', unsafe_allow_html=True,
 )
 k1,k2,k3,k4,k5=st.columns(5,gap="medium")
-with k1:_metric_card("SELECTED MODEL",model_name,revision_note,"#286ff0")
-with k2:_metric_card(f"{fc.horizon}-DAY DEMAND",f"{fc.total_forecast:,.0f}","Total predicted units","#159b62")
-with k3:_metric_card("BACKTEST MAE",f"{fc.selected_metrics.mae:,.2f}","Lower is better","#8550d7")
-with k4:_metric_card("MAPE / WAPE",f"{pct(fc.selected_metrics.mape)} / {pct(fc.selected_metrics.wape)}","Percentage forecast error","#c57b13")
-with k5:_metric_card("SKILL VS NAIVE",pct(fc.skill_vs_naive),"Improvement over seasonal-naive baseline","#159b62")
+with k1:
+    _metric_card("SELECTED MODEL",model_name,revision_note,"#286ff0")
+with k2:
+    _metric_card(f"{fc.horizon}-DAY DEMAND",f"{fc.total_forecast:,.0f}","Total predicted units","#159b62")
+with k3:
+    _metric_card("BACKTEST MAE",f"{fc.selected_metrics.mae:,.2f}","Lower is better","#8550d7")
+with k4:
+    _metric_card("MAPE / WAPE",f"{pct(fc.selected_metrics.mape)} / {pct(fc.selected_metrics.wape)}","Percentage forecast error","#c57b13")
+with k5:
+    _metric_card("SKILL VS NAIVE",pct(fc.skill_vs_naive),"Improvement over seasonal-naive baseline","#159b62")
 
 st.markdown("")
 chart_left,chart_right=st.columns([5,1.65],gap="medium")
@@ -165,7 +173,11 @@ with st.expander("How the AI arrived at this forecast", expanded=False):
         )
         st.markdown(f'<div class="fc-reason-wrap">{notes}</div>', unsafe_allow_html=True)
     if fc.revision_applied:
-        st.info(f"Critic revision applied: {str(fc.revision_applied).replace('_',' ').title()}", icon=":material/autorenew:")
+        hint = str(fc.revision_applied).replace("_", " ").title()
+        st.info(f"Critic revision applied: {hint}", icon=":material/autorenew:")
+    if fc.revision_declined:
+        st.info(f"The Critic asked for the ensemble, but it backtested worse, so the agent "
+                f"kept {fc.model_used}.", icon=":material/do_not_disturb_on:")
     if fc.narrative:
         st.markdown("**Forecast narrative**")
         st.write(fc.narrative)

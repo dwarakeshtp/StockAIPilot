@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import html
+
 import streamlit as st
+
 from dashboard.components.state import get_settings, system_info
 
 st.markdown("""
@@ -71,138 +73,125 @@ cols=st.columns(3, gap="small")
 metrics=[("🧠","Configured LLM provider",provider,"Runtime: "+str(runtime_llm)),
          ("📈","Forecast horizon",f"{fc.horizon} days","Demand planning window"),
          ("📦","Products in dataset",f'{info.get("items",data.n_items):,}',"Available from backend")]
-for col,(ico,label,value,sub) in zip(cols,metrics):
-    with col:
-        with st.container(border=True):
-            st.markdown(f'<div class="sp-cardhead"><div class="sp-ico" style="--accent:#2874f0;--soft:#eaf1ff">{ico}</div><div class="sp-ct">{label}</div></div><div class="sp-val">{esc(value)}</div><div class="sp-label">{esc(sub)}</div>',unsafe_allow_html=True)
+for col,(ico,label,value,sub) in zip(cols,metrics, strict=False):
+    with col, st.container(border=True):
+        st.markdown(f'<div class="sp-cardhead"><div class="sp-ico" style="--accent:#2874f0;--soft:#eaf1ff">{ico}</div><div class="sp-ct">{label}</div></div><div class="sp-val">{esc(value)}</div><div class="sp-label">{esc(sub)}</div>',unsafe_allow_html=True)
 
 st.markdown('<div class="sp-sec">Runtime & dataset</div><div class="sp-help">What the running backend is currently serving.</div>',unsafe_allow_html=True)
 a,b,c=st.columns(3,gap="small")
-with a:
-    with st.container(border=True):
-        head("◉","Data source","Active dataset metadata")
-        kv("Source",info.get("data_source","—"))
-        kv("Store / category",f'{info.get("store_id") or "—"} / {info.get("category") or "—"}')
-        kv("Products",f'{info.get("items",0):,}')
-with b:
-    with st.container(border=True):
-        head("◷","History window","Forecasting data context","#805ad5","#f1edff")
-        kv("History start",info.get("history_start","—"))
-        kv("History end",info.get("history_end","—"))
-        kv("Forecast origin",info.get("forecast_origin","—"))
-with c:
-    with st.container(border=True):
-        head("⚡","Runtime LLM","Effective backend description","#0b9877","#e7f7f2")
-        kv("Runtime",runtime_llm)
-        kv("Configured provider",provider)
-        kv("Model",model)
+with a, st.container(border=True):
+    head("◉","Data source","Active dataset metadata")
+    kv("Source",info.get("data_source","—"))
+    kv("Store / category",f'{info.get("store_id") or "—"} / {info.get("category") or "—"}')
+    kv("Products",f'{info.get("items",0):,}')
+with b, st.container(border=True):
+    head("◷","History window","Forecasting data context","#805ad5","#f1edff")
+    kv("History start",info.get("history_start","—"))
+    kv("History end",info.get("history_end","—"))
+    kv("Forecast origin",info.get("forecast_origin","—"))
+with c, st.container(border=True):
+    head("⚡","Runtime LLM","Effective backend description","#0b9877","#e7f7f2")
+    kv("Runtime",runtime_llm)
+    kv("Configured provider",provider)
+    kv("Model",model)
 
 st.markdown('<div class="sp-sec">AI model configuration</div><div class="sp-help">Controls AI-assisted narration and provider behaviour, separately from statistical forecasting.</div>',unsafe_allow_html=True)
 a,b,c=st.columns(3,gap="small")
-with a:
-    with st.container(border=True):
-        head("🧠","Provider & model","LLM connection settings")
-        kv("Provider",provider); kv("Selected model",model)
-        kv("Fallback enabled","Yes" if llm.enable_fallback else "No")
-        kv("Agent narration","All agents" if llm.narrate_all_agents else "Selective")
-        if llm.provider=="openrouter": kv("API credential","Configured" if llm.openrouter_api_key else "Not configured")
-        elif llm.provider=="cohere": kv("API credential","Configured" if llm.cohere_api_key else "Not configured")
-with b:
-    with st.container(border=True):
-        head("✧","Generation behaviour","Response parameters","#805ad5","#f1edff")
-        kv("Temperature",f"{llm.temperature:.2f}")
-        kv("Maximum tokens",f"{llm.max_tokens:,}")
-        kv("Request timeout",f"{llm.timeout_seconds}s")
-with c:
-    with st.container(border=True):
-        head("ⓘ","What this affects","Business interpretation","#0b9877","#e7f7f2")
-        st.write("These parameters influence AI-generated explanations and narration. They do not independently choose the statistical forecasting model.")
-        st.caption("Secret values are never displayed.")
+with a, st.container(border=True):
+    head("🧠","Provider & model","LLM connection settings")
+    kv("Provider",provider)
+    kv("Selected model",model)
+    kv("Fallback enabled","Yes" if llm.enable_fallback else "No")
+    kv("Agent narration","All agents" if llm.narrate_all_agents else "Selective")
+    if llm.provider=="openrouter":
+        kv("API credential","Configured" if llm.openrouter_api_key else "Not configured")
+    elif llm.provider=="cohere":
+        kv("API credential","Configured" if llm.cohere_api_key else "Not configured")
+with b, st.container(border=True):
+    head("✧","Generation behaviour","Response parameters","#805ad5","#f1edff")
+    kv("Temperature",f"{llm.temperature:.2f}")
+    kv("Maximum tokens",f"{llm.max_tokens:,}")
+    kv("Request timeout",f"{llm.timeout_seconds}s")
+with c, st.container(border=True):
+    head("ⓘ","What this affects","Business interpretation","#0b9877","#e7f7f2")
+    st.write("These parameters influence AI-generated explanations and narration. They do not independently choose the statistical forecasting model.")
+    st.caption("Secret values are never displayed.")
 
 st.markdown('<div class="sp-sec">Forecast intelligence</div><div class="sp-help">Parameters used to select and evaluate demand forecasting models.</div>',unsafe_allow_html=True)
 a,b,c=st.columns(3,gap="small")
-with a:
-    with st.container(border=True):
-        head("📈","Forecast window","Horizon and seasonality")
-        kv("Forecast horizon",f"{fc.horizon} days")
-        kv("Seasonal period",f"{fc.seasonal_period} days")
-        kv("Prediction interval",f"{fc.interval_width:.0%}")
-with b:
-    with st.container(border=True):
-        head("◷","Model evaluation","Backtesting configuration","#805ad5","#f1edff")
-        kv("Backtest folds",fc.backtest_folds)
-        kv("Selection metric",fc.selection_metric.upper())
-        kv("ARIMA fit window",f"{fc.arima_fit_window} days")
-with c:
-    with st.container(border=True):
-        head("⚙","Model parameters","Configured search space","#0b9877","#e7f7f2")
-        kv("ARIMA order candidates",len(fc.arima_order_grid))
-        kv("ARIMA seasonal order",fc.arima_seasonal_order)
-        kv("Prophet uncertainty samples",fc.prophet_uncertainty_samples)
+with a, st.container(border=True):
+    head("📈","Forecast window","Horizon and seasonality")
+    kv("Forecast horizon",f"{fc.horizon} days")
+    kv("Seasonal period",f"{fc.seasonal_period} days")
+    kv("Prediction interval",f"{fc.interval_width:.0%}")
+with b, st.container(border=True):
+    head("◷","Model evaluation","Backtesting configuration","#805ad5","#f1edff")
+    kv("Backtest folds",fc.backtest_folds)
+    kv("Selection metric",fc.selection_metric.upper())
+    kv("ARIMA fit window",f"{fc.arima_fit_window} days")
+with c, st.container(border=True):
+    head("⚙","Model parameters","Configured search space","#0b9877","#e7f7f2")
+    kv("ARIMA order candidates",len(fc.arima_order_grid))
+    kv("ARIMA seasonal order",fc.arima_seasonal_order)
+    kv("Prophet uncertainty samples",fc.prophet_uncertainty_samples)
 
 st.markdown('<div class="sp-sec">Risk & uncertainty</div><div class="sp-help">How forecast reliability and demand anomalies are assessed.</div>',unsafe_allow_html=True)
 a,b=st.columns([1.05,1],gap="small")
-with a:
-    with st.container(border=True):
-        head("◈","Confidence score composition","Configured contribution of each signal","#805ad5","#f1edff")
-        weight("Accuracy",risk.weights.accuracy)
-        weight("Precision",risk.weights.precision)
-        weight("Model agreement",risk.weights.agreement)
-        weight("Data quality",risk.weights.data_quality)
-        total=risk.weights.accuracy+risk.weights.precision+risk.weights.agreement+risk.weights.data_quality
-        if abs(total-1)<.001: st.caption(f"Weight total: {total:.0%} · balanced")
-        else: st.warning(f"Configured weights total {total:.1%}; expected 100%.")
-with b:
-    with st.container(border=True):
-        head("⚑","Anomaly & risk thresholds","Detection and confidence boundaries","#d97706","#fff4e5")
-        kv("Anomaly lookback",f"{risk.lookback_days} days")
-        kv("Z-score window",f"{risk.zscore_window} days")
-        kv("Z-score threshold",risk.zscore_threshold)
-        kv("IQR multiplier",risk.iqr_multiplier)
-        kv("Demand spike ratio",f"{risk.spike_ratio}×")
-        kv("Recent anomaly window",f"{risk.recent_anomaly_days} days")
-        kv("High-risk threshold",risk.high_threshold)
-        kv("Low-risk threshold",risk.low_threshold)
+with a, st.container(border=True):
+    head("◈","Confidence score composition","Configured contribution of each signal","#805ad5","#f1edff")
+    weight("Accuracy",risk.weights.accuracy)
+    weight("Precision",risk.weights.precision)
+    weight("Model agreement",risk.weights.agreement)
+    weight("Data quality",risk.weights.data_quality)
+    total=risk.weights.accuracy+risk.weights.precision+risk.weights.agreement+risk.weights.data_quality
+    if abs(total-1)<.001:
+        st.caption(f"Weight total: {total:.0%} · balanced")
+    else:
+        st.warning(f"Configured weights total {total:.1%}; expected 100%.")
+with b, st.container(border=True):
+    head("⚑","Anomaly & risk thresholds","Detection and confidence boundaries","#d97706","#fff4e5")
+    kv("Anomaly lookback",f"{risk.lookback_days} days")
+    kv("Z-score window",f"{risk.zscore_window} days")
+    kv("Z-score threshold",risk.zscore_threshold)
+    kv("IQR multiplier",risk.iqr_multiplier)
+    kv("Demand spike ratio",f"{risk.spike_ratio}×")
+    kv("Recent anomaly window",f"{risk.recent_anomaly_days} days")
+    kv("High-risk threshold",risk.high_threshold)
+    kv("Low-risk threshold",risk.low_threshold)
 
 st.markdown('<div class="sp-sec">Inventory policy</div><div class="sp-help">Service and ordering assumptions used by replenishment recommendations.</div>',unsafe_allow_html=True)
 a,b,c=st.columns(3,gap="small")
-with a:
-    with st.container(border=True):
-        head("✓","Service target","Target demand coverage","#0b9877","#e7f7f2")
-        st.markdown(f'<div class="sp-val">{inv.service_level:.0%}</div>',unsafe_allow_html=True)
-        st.progress(float(inv.service_level))
-        st.caption("Higher targets generally require more safety stock.")
-with b:
-    with st.container(border=True):
-        head("▦","Review cycle","Inventory review frequency")
-        st.markdown(f'<div class="sp-val">{inv.review_period_days} days</div>',unsafe_allow_html=True)
-        st.caption("Number of days between planned inventory reviews.")
-with c:
-    with st.container(border=True):
-        head("$","Ordering economics","Cost assumption","#805ad5","#f1edff")
-        st.markdown(f'<div class="sp-val">${inv.ordering_cost:,.2f}</div>',unsafe_allow_html=True)
-        st.caption("Ordering cost used by the inventory policy.")
+with a, st.container(border=True):
+    head("✓","Service target","Target demand coverage","#0b9877","#e7f7f2")
+    st.markdown(f'<div class="sp-val">{inv.service_level:.0%}</div>',unsafe_allow_html=True)
+    st.progress(float(inv.service_level))
+    st.caption("Higher targets generally require more safety stock.")
+with b, st.container(border=True):
+    head("▦","Review cycle","Inventory review frequency")
+    st.markdown(f'<div class="sp-val">{inv.review_period_days} days</div>',unsafe_allow_html=True)
+    st.caption("Number of days between planned inventory reviews.")
+with c, st.container(border=True):
+    head("$","Ordering economics","Cost assumption","#805ad5","#f1edff")
+    st.markdown(f'<div class="sp-val">${inv.ordering_cost:,.2f}</div>',unsafe_allow_html=True)
+    st.caption("Ordering cost used by the inventory policy.")
 
 st.markdown('<div class="sp-sec">Critic & governance</div><div class="sp-help">Validation limits used to challenge and revise agent recommendations.</div>',unsafe_allow_html=True)
 a,b,c=st.columns(3,gap="small")
-with a:
-    with st.container(border=True):
-        head("⚖","Revision policy","Feedback loop limits","#d97706","#fff4e5")
-        kv("Maximum revisions",critic.max_revisions)
-        kv("Model disagreement",f"{critic.model_disagreement_threshold:.0%}")
-        kv("Maximum days of cover",critic.max_days_of_cover)
-with b:
-    with st.container(border=True):
-        head("✓","Quality thresholds","Forecast and data checks")
-        kv("WAPE threshold",f"{critic.wape_threshold:.0%}")
-        kv("Minimum data quality",f"{critic.min_data_quality_score:.0%}")
-        kv("Low confidence",critic.low_confidence_threshold)
-with c:
-    with st.container(border=True):
-        head("⚑","Inventory safeguards","Recommendation checks","#0b9877","#e7f7f2")
-        kv("Safety stock / lead-time cap",f"{critic.safety_stock_max_lt_multiple}×")
-        kv("Large order trigger",f"{critic.large_order_days} days")
-        kv("High stockout probability",f"{critic.high_stockout_probability:.0%}")
+with a, st.container(border=True):
+    head("⚖","Revision policy","Feedback loop limits","#d97706","#fff4e5")
+    kv("Maximum revisions",critic.max_revisions)
+    kv("Model disagreement",f"{critic.model_disagreement_threshold:.0%}")
+    kv("Maximum days of cover",critic.max_days_of_cover)
+with b, st.container(border=True):
+    head("✓","Quality thresholds","Forecast and data checks")
+    kv("WAPE threshold",f"{critic.wape_threshold:.0%}")
+    kv("Minimum data quality",f"{critic.min_data_quality_score:.0%}")
+    kv("Low confidence",critic.low_confidence_threshold)
+with c, st.container(border=True):
+    head("⚑","Inventory safeguards","Recommendation checks","#0b9877","#e7f7f2")
+    kv("Safety stock / lead-time cap",f"{critic.safety_stock_max_lt_multiple}×")
+    kv("Large order trigger",f"{critic.large_order_days} days")
+    kv("High stockout probability",f"{critic.high_stockout_probability:.0%}")
 
 st.markdown('<div class="sp-sec">Configuration management</div>',unsafe_allow_html=True)
 st.markdown("""

@@ -134,6 +134,15 @@ class StockPilotClient:
         """``GET /jobs/{job_id}``."""
         return self._get(f"/jobs/{job_id}")
 
+    def config(self) -> dict[str, Any]:
+        """``GET /system/config``: the backend's effective settings (no API keys)."""
+        return self._get("/system/config")
+
+    def ask_copilot(self, question: str, item_id: str | None = None) -> dict[str, Any]:
+        """``POST /copilot/ask``: one grounded tool call answering a planner question."""
+        return self._request("POST", "/copilot/ask",
+                             json={"question": question, "item_id": item_id}).json()
+
     # Recommendations & decisions ----------------------------------------------------
     def recommendations(self) -> list[dict[str, Any]]:
         """``GET /recommendations``."""
@@ -170,11 +179,9 @@ class StockPilotClient:
                 return None
             raise
 
-    
     def holdout(self, item_ids: list[str] | None = None) -> dict[str, Any]:
         """Fetch live holdout metrics for latest forecast runs."""
         return self._get("/evaluation/holdout", item_ids=item_ids)
-
 
 
 _client: StockPilotClient | None = None

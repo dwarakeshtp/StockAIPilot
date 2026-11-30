@@ -94,7 +94,14 @@ class InventoryAgent(BaseAgent):
 
         daily = [pt.yhat * multiplier for pt in forecast.forecast]
         mu = sum(daily) / len(daily)
-        sigma = forecast.selected_metrics.rmse * multiplier
+        rmse = forecast.selected_metrics.rmse
+        sigma_fallback = rmse is None or not math.isfinite(rmse)
+        if sigma_fallback:
+            # No scorable backtest (e.g. the whole backtest window is a suspected stockout):
+            # assume Poisson-like demand, std = sqrt(mean), rather than propagating NaN.
+            rmse = math.sqrt(max(sum(pt.yhat for pt in forecast.forecast)
+                                 / len(forecast.forecast), 0.0))
+        sigma = rmse * multiplier
         sigma_adj = sigma * risk.uncertainty_multiplier
         z = z_value(service_level)
         lt = p.lead_time_days
@@ -130,7 +137,9 @@ class InventoryAgent(BaseAgent):
         cover = days_of_cover(ip, mu)
         reasoning = [
             f"Mean daily demand {mu:.1f} (7-day forecast, x{multiplier:g} what-if multiplier).",
-            f"Demand std {sigma:.2f} (backtest RMSE) x{risk.uncertainty_multiplier:.1f} risk "
+            f"Demand std {sigma:.2f} ("
+            + ("sqrt of mean demand: no backtest data" if sigma_fallback else "backtest RMSE")
+            + f") x{risk.uncertainty_multiplier:.1f} risk "
             f"multiplier = {sigma_adj:.2f}.",
             f"Service level {service_level:.0%} -> z = {z:.2f}; lead time {lt:g}d "
             f"(std {p.lead_time_std:g}d).",

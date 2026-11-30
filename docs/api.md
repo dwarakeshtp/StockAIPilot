@@ -24,6 +24,7 @@ uvicorn src.api.main:app --port 8000   # interactive docs: http://localhost:8000
 | 404 | Unknown item, run or job | `{"detail": "Unknown item: FOODS_9_999"}` |
 | 422 | Invalid what-if override, invalid inventory field, malformed request | `{"detail": "Unsupported overrides: ['foo']. Supported: [...]"}` |
 | 400 | Decision breaks an approval rule | `{"detail": "Please give a reason (at least 3 characters) when the decision is MODIFIED."}` |
+| 409 | The run already has a decision | `{"detail": "This recommendation was already APPROVED by planner at ..."}` |
 | 503 | Database empty or backend still starting | `{"detail": "Database ... is empty. Run python scripts/init_db.py."}` |
 
 ## System
@@ -33,6 +34,7 @@ uvicorn src.api.main:app --port 8000   # interactive docs: http://localhost:8000
 | GET | `/health` | Liveness, plus `database: ready / empty` and the loader source |
 | GET | `/system/info` | Data source, store/category, row counts, history window, forecast origin, horizon, LLM chain |
 | GET | `/system/graph` | Mermaid source of the compiled LangGraph pipeline |
+| GET | `/system/config` | The backend's effective settings; API keys are masked as `"configured"` (the dashboard shows these instead of its own config copy) |
 
 ```bash
 curl -s localhost:8000/health
@@ -131,8 +133,8 @@ A failing item does not stop the batch. The job ends `partial` and the error is 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/recommendations?item_ids=..` | Overview rows: latest action, quantity, order value, risk, verdict and decision status per item |
-| GET | `/purchase-orders/draft?format=csv` | Purchase-order lines from the latest approved or modified decisions (`format=json` also available) |
-| POST | `/decisions` | Record a decision on a stored run. Returns **201** |
+| GET | `/purchase-orders/draft?format=csv` | Purchase-order lines from approved or modified decisions on each item's *current* run (a re-run supersedes older decisions). `format=json` also available |
+| POST | `/decisions` | Record a decision on a stored run. Returns **201**; **409** if that run was already decided |
 | GET | `/decisions?item_id=` | Decision log, oldest first |
 | GET | `/decisions/latest` | Most recent decision per item |
 
@@ -143,12 +145,32 @@ Decision rules (enforced server-side, 400 otherwise):
 * `MODIFIED`: `final_qty` must differ from the recommendation, and a reason of at least 3
   characters is required.
 * `REJECTED`: final quantity 0, and a reason is required.
+* One decision per run. To decide again, re-run the item; the new run starts as `PENDING`
+  and decisions on older runs no longer reach the purchase-order draft.
 
 ```bash
 curl -s -X POST localhost:8000/decisions -H 'content-type: application/json' \
   -d "{\"run_id\": \"$RUN\", \"decision\": \"MODIFIED\", \"final_qty\": 288,
        \"reason\": \"Supplier offers a case discount\", \"reviewer\": \"dana\"}"
 curl -s localhost:8000/purchase-orders/draft -o po_draft.csv
+```
+
+## Planner Copilot
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/copilot/ask` | Answer a planner question with one tool call: `explain`, `what_if` or `list` |
+
+The LLM picks the tool (or a keyword parser does, without an LLM), the tool runs on the
+stored results, and the answer must pass the numeric grounding check and state the right
+action and quantity; otherwise a template answer is returned. `what_if` stores a what-if run
+and never records a decision.
+
+```bash
+curl -s -X POST localhost:8000/copilot/ask -H 'content-type: application/json'   -d '{"question": "What if lead time is 10 days?", "item_id": "FOODS_3_090"}'
+# {"tool":"what_if","args":{"item_id":"FOODS_3_090","lead_time_days":10.0},
+#  "answer":"With lead time days 10, the plan for Bananas changes from ...",
+#  "plan_source":"rules","answer_source":"template","run_id":"whatif-...","steps":[...]}
 ```
 
 ## Evaluation

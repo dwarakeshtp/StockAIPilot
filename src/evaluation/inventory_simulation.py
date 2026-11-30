@@ -11,6 +11,9 @@ deterministic lead time. Unmet demand is lost (no backorders).
 * **Naive policy** - spreadsheet-style rule fixed at the start of the window:
   reorder ``naive_cover_days`` of average sales when the inventory position drops
   below ``naive_trigger_days`` of average sales (no forecast, no safety stock).
+
+:func:`policy_cost` turns the KPIs into one money figure (holding + ordering +
+lost-sales cost) so policies that trade stockouts for more orders can be compared.
 """
 
 from __future__ import annotations
@@ -189,8 +192,40 @@ def compare_policies(
     return {"agentic": agentic, "naive": naive}
 
 
-def aggregate(results: list[dict[str, SimulationResult]]) -> dict[str, dict[str, float]]:
-    """Sum / average KPIs across items for each policy."""
+COST_KEYS = ("holding_cost", "ordering_cost", "lost_sales_cost", "total_cost")
+
+
+def policy_cost(
+    result: SimulationResult,
+    unit_cost: float,
+    holding_cost_rate: float,
+    ordering_cost: float,
+    lost_sales_penalty: float = 1.0,
+) -> dict[str, float]:
+    """Total cost of one simulated policy over its window.
+
+    * holding = average inventory x unit cost x annual holding rate x days / 365
+    * ordering = number of orders x fixed cost per order
+    * lost sales = lost units x unit cost x ``lost_sales_penalty`` (an assumption:
+      1.0 values a lost sale at its purchase cost; raise it to reflect lost margin
+      and goodwill)
+    """
+    holding = result.avg_inventory * unit_cost * holding_cost_rate * result.days / 365
+    ordering = result.n_orders * ordering_cost
+    lost = result.lost_units * unit_cost * lost_sales_penalty
+    return {
+        "holding_cost": round(holding, 2),
+        "ordering_cost": round(ordering, 2),
+        "lost_sales_cost": round(lost, 2),
+        "total_cost": round(holding + ordering + lost, 2),
+    }
+
+
+def aggregate(
+    results: list[dict[str, SimulationResult]],
+    costs: list[dict[str, dict[str, float]]] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Sum / average KPIs (and optional :func:`policy_cost` results) across items."""
     totals: dict[str, dict[str, float]] = {}
     for policy in ("agentic", "naive"):
         rows = [r[policy] for r in results]
@@ -203,4 +238,6 @@ def aggregate(results: list[dict[str, SimulationResult]]) -> dict[str, dict[str,
             "avg_inventory": round(sum(r.avg_inventory for r in rows), 1),
             "n_orders": float(sum(r.n_orders for r in rows)),
         }
+        for key in COST_KEYS if costs else ():
+            totals[policy][key] = round(sum(c[policy][key] for c in costs), 2)
     return totals

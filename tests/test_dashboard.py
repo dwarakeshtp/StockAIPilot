@@ -97,8 +97,7 @@ def test_dashboard_pages_render_without_exceptions(api_backed_dashboard) -> None
 
     at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=180).run()
     assert not at.exception, [e.value for e in at.exception]
-    for page in ("views/forecast.py", "views/risk.py", "views/inventory.py",
-                 "views/critic.py", "views/trace.py", "views/metrics.py",
+    for page in ("views/analysis.py", "views/critic.py", "views/trace.py", "views/metrics.py",
                  "views/orchestrate.py", "views/settings.py"):
         at.switch_page(page).run()
         assert not at.exception, f"{page}: {[e.value for e in at.exception]}"
@@ -130,3 +129,24 @@ def test_dashboard_shows_banner_when_api_is_down() -> None:
         assert any("not reachable" in e.value for e in at.error)
     finally:
         set_client(None)
+
+
+def test_review_page_inbox_copilot_and_decision_lock(api_backed_dashboard, services) -> None:
+    from streamlit.testing.v1 import AppTest
+
+    item = services.repository.item_ids[0]
+    run = services.pipeline.latest()[item]
+    at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=180).run()
+    at.switch_page("views/critic.py").run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Approval inbox" in m.value for m in at.markdown)
+    assert any(f"{1} pending" in m.value for m in at.markdown)
+
+    next(b for b in at.button if b.label == "Why this recommendation?").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(run.critic.recommendation.headline in m.value for m in at.markdown)
+
+    services.decisions.record(run.run_id, "APPROVED")
+    at.switch_page("views/critic.py").run()
+    assert any("already **APPROVED**" in i.value for i in at.info)
+    assert any("Nothing is waiting" in s.value for s in at.success)

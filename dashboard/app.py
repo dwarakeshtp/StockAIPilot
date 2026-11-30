@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 os.environ.setdefault("MPLCONFIGDIR", str(Path("/tmp") / "mpl"))
 
-import streamlit as st
+import streamlit as st  # noqa: E402 - after the sys.path setup above
 
 BRAND_ICON_PATH = ROOT / "dashboard" / "assets" / "stockpilot_ai_icon.png"
 BRAND_ICON_DATA = base64.b64encode(BRAND_ICON_PATH.read_bytes()).decode("ascii")
@@ -222,18 +222,17 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 </style>
 """, unsafe_allow_html=True)
 
+# Three planner screens (Home inbox -> Review -> Item analysis) plus supporting pages.
 home = st.Page("views/overview.py", title="Home", icon=":material/dashboard:", default=True)
-orchestrate = st.Page("views/orchestrate.py", title="Orchestrate", icon=":material/account_tree:")
-settings = st.Page("views/settings.py", title="AI Settings", icon=":material/psychology:")
-metrics = st.Page("views/metrics.py", title="Insights", icon=":material/analytics:")
-forecast = st.Page("views/forecast.py", title="Forecast", icon=":material/insights:")
-risk = st.Page("views/risk.py", title="Risk Analysis", icon=":material/shield:")
-inventory = st.Page("views/inventory.py", title="Inventory Planning", icon=":material/inventory_2:")
 critic = st.Page("views/critic.py", title="Review & Approval", icon=":material/verified_user:")
+analysis = st.Page("views/analysis.py", title="Item Analysis", icon=":material/insights:")
 trace = st.Page("views/trace.py", title="Execution Trace", icon=":material/schema:")
+orchestrate = st.Page("views/orchestrate.py", title="Orchestrate", icon=":material/account_tree:")
+metrics = st.Page("views/metrics.py", title="Insights", icon=":material/analytics:")
+settings = st.Page("views/settings.py", title="AI Settings", icon=":material/psychology:")
 
 navigation = st.navigation(
-    [home, orchestrate, settings, metrics, forecast, risk, inventory, critic, trace],
+    [home, critic, analysis, trace, orchestrate, metrics, settings],
     position="hidden",
 )
 
@@ -253,16 +252,13 @@ with st.sidebar:
     <div class="sp-nav-label">WORKSPACE</div>
     """, unsafe_allow_html=True)
     st.page_link(home, label="Home", icon=":material/dashboard:")
-    st.page_link(orchestrate, label="Orchestrate", icon=":material/account_tree:")
-    st.page_link(settings, label="AI Settings", icon=":material/psychology:")
-    st.page_link(metrics, label="Insights", icon=":material/analytics:")
+    st.page_link(critic, label="Review & Approval", icon=":material/verified_user:")
+    st.page_link(analysis, label="Item Analysis", icon=":material/insights:")
+    st.page_link(trace, label="Execution Trace", icon=":material/schema:")
     st.divider()
-    with st.expander("AI Agent Directory", icon=":material/neurology:", expanded=False):
-        st.page_link(forecast, label="Forecast", icon=":material/insights:")
-        st.page_link(risk, label="Risk Analysis", icon=":material/shield:")
-        st.page_link(inventory, label="Inventory Planning", icon=":material/inventory_2:")
-        st.page_link(critic, label="Review & Approval", icon=":material/verified_user:")
-        st.page_link(trace, label="Execution Trace", icon=":material/schema:")
+    st.page_link(orchestrate, label="Orchestrate", icon=":material/account_tree:")
+    st.page_link(metrics, label="Insights", icon=":material/analytics:")
+    st.page_link(settings, label="AI Settings", icon=":material/psychology:")
     st.markdown(
         '<div class="sp-sidebar-note">Demand &amp; inventory intelligence<br>'
         'AI-driven forecasting and replenishment</div>',

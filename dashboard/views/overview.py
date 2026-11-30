@@ -1,14 +1,16 @@
 """StockPilot Home dashboard with an accessible, colour-coded Recommended Actions table."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 import html
+from datetime import datetime, timedelta
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
-from dashboard.components.state import api, get_history, get_product, results
+from dashboard.components.copilot import render_copilot
+from dashboard.components.state import api, get_history, get_product, results, selected_item
 
 BLUE, PURPLE, GREEN = "#2874F0", "#9559E8", "#18A96B"
 AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E5EAF2"
@@ -395,7 +397,7 @@ steps = [
     ("3. Monitor & Insights", "Track performance and take action", "#FFF2E7", "#A45E08", "▥"),
 ]
 step_columns = st.columns(3, gap="small")
-for col, (title, subtitle, bg, fg, symbol) in zip(step_columns, steps):
+for col, (title, subtitle, bg, fg, symbol) in zip(step_columns, steps, strict=False):
     with col:
         st.markdown(
             f'<div class="sp-step-card"><div class="sp-step-inner" style="background:{bg}">'
@@ -444,34 +446,32 @@ kpi_items = [
     ("Forecast Accuracy", _percent(accuracy),"1 − portfolio WAPE · holdout", "◎", PURPLE, "#F4EDFF"),
     ("Inventory Value", _money(order_value), "Proposed order value · simulated", "▤", "#A45E08", "#FFF3E4"),
 ]
-for col, item in zip(kpi_columns, kpi_items):
+for col, item in zip(kpi_columns, kpi_items, strict=False):
     with col:
         _kpi(*item)
 
 main_col, rail_col = st.columns([3.15, 1], gap="small")
 with main_col:
     demand_col, health_col = st.columns([1.5, 1], gap="small")
-    with demand_col:
-        with st.container(key="sp_demand_panel"):
-            st.markdown('<div class="sp-section-title">Demand Outlook</div>', unsafe_allow_html=True)
-            st.markdown(
-                f'<div class="sp-section-sub">Actual demand: {selected_period.lower()} · available forecast horizon</div>',
-                unsafe_allow_html=True,
-            )
-            demand_fig = _demand_figure(run_map, period_days)
-            if demand_fig is not None:
-                st.plotly_chart(demand_fig, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("No demand history or forecast is available yet. Run the workflow to populate this chart.")
-    with health_col:
-        with st.container(key="sp_health_panel"):
-            st.markdown('<div class="sp-section-title">Inventory Health</div>', unsafe_allow_html=True)
-            st.markdown('<div class="sp-section-sub">Risk distribution across monitored products</div>', unsafe_allow_html=True)
-            health_fig = _health_figure(recommendations)
-            if health_fig is not None:
-                st.plotly_chart(health_fig, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("Risk distribution will appear when recommendations are available.")
+    with demand_col, st.container(key="sp_demand_panel"):
+        st.markdown('<div class="sp-section-title">Demand Outlook</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="sp-section-sub">Actual demand: {selected_period.lower()} · available forecast horizon</div>',
+            unsafe_allow_html=True,
+        )
+        demand_fig = _demand_figure(run_map, period_days)
+        if demand_fig is not None:
+            st.plotly_chart(demand_fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No demand history or forecast is available yet. Run the workflow to populate this chart.")
+    with health_col, st.container(key="sp_health_panel"):
+        st.markdown('<div class="sp-section-title">Inventory Health</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sp-section-sub">Risk distribution across monitored products</div>', unsafe_allow_html=True)
+        health_fig = _health_figure(recommendations)
+        if health_fig is not None:
+            st.plotly_chart(health_fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("Risk distribution will appear when recommendations are available.")
 
     with st.container(key="sp_recommendations_panel"):
         st.markdown('<div class="sp-section-title">Recommended Actions</div>', unsafe_allow_html=True)
@@ -485,14 +485,11 @@ with main_col:
 
 with rail_col:
     with st.container(key="sp_assistant_panel"):
-        st.markdown('<div class="sp-section-title">✦ AI Assistant</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="sp-assistant-note">Explore demand, inventory, and replenishment insights through the live analysis pages.</div>',
-            unsafe_allow_html=True,
-        )
-        st.page_link("views/inventory.py", label="Products needing replenishment", icon=":material/search:")
-        st.page_link("views/forecast.py", label="Demand forecast", icon=":material/trending_up:")
-        st.page_link("views/risk.py", label="Inventory risks", icon=":material/assignment_late:")
+        st.markdown('<div class="sp-section-title">✦ Planner Copilot</div>',
+                    unsafe_allow_html=True)
+        render_copilot(selected_item(), key="home_copilot", compact=True)
+        st.page_link("views/analysis.py", label="Open item analysis",
+                     icon=":material/trending_up:")
 
     with st.container(key="sp_status_panel"):
         st.markdown('<div class="sp-section-title">Workflow Status</div>', unsafe_allow_html=True)

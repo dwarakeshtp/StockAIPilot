@@ -8,6 +8,7 @@ Those additional names are synthetic labels, not verified Walmart descriptions.
 from __future__ import annotations
 
 from pathlib import Path
+
 import pandas as pd
 from pydantic import BaseModel
 
@@ -19,23 +20,33 @@ class Product(BaseModel):
     department: str = "Unknown"
     unit: str = "unit"
     perishable: bool = False
+    curated: bool = False  # hand-picked demo profile (kept first when choosing demo items)
     profile_note: str = ""
 
     @property
+    def is_named(self) -> bool:
+        """Whether the item has a display name other than its code."""
+        return self.name != self.item_id
+
+    @property
     def label(self) -> str:
-        """Readable name with the unchanged unique SKU."""
-        return f"{self.name} ({self.item_id})"
+        """Readable name with the unchanged unique SKU (just the SKU when unnamed)."""
+        return f"{self.name} ({self.item_id})" if self.is_named else self.item_id
 
 
 def fallback_product(item_id: str) -> Product:
-    """Fallback for SKUs absent from the generated catalogue."""
+    """Fallback for SKUs absent from the catalogue: the item code is the name.
+
+    A generic placeholder name would make every unknown SKU look like the same
+    product in headlines and explanations, so the code is shown instead.
+    """
     return Product(
         item_id=item_id,
-        name="Fresh Grocery Product",
-        department="Fresh & General Grocery",
+        name=item_id,
+        department="Unknown",
         unit="unit",
         perishable=False,
-        profile_note="Representative fallback label for an anonymised M5 SKU.",
+        profile_note="Not in the product catalogue; shown by its item code.",
     )
 
 
@@ -55,6 +66,7 @@ def load_catalog(path: Path) -> dict[str, Product]:
             department=row.get("department") or "Unknown",
             unit=row.get("unit") or "unit",
             perishable=str(row.get("perishable", "")).lower() == "true",
+            curated=str(row.get("curated", "")).lower() == "true",
             profile_note=row.get("profile_note", ""),
         )
     return catalog

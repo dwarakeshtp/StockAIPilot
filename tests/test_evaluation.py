@@ -11,11 +11,21 @@ import pytest
 from src.data.cleaning import clean_item_sales
 from src.data.features import build_features
 from src.data.repository import DataRepository
-from src.evaluation.holdout import SELECTED, holdout_accuracy
+from src.evaluation.holdout import (
+    NAIVE,
+    SELECTED,
+    holdout_accuracy,
+    rolling_holdout_points,
+    rolling_origins,
+    summarise_rolling,
+    truncate_at_origin,
+)
 from src.evaluation.inventory_simulation import (
+    SimulationResult,
     aggregate,
     compare_policies,
     naive_policy,
+    policy_cost,
     simulate_policy,
 )
 from src.evaluation.report import render_report
@@ -116,8 +126,18 @@ def test_render_report_sections() -> None:
         "inventory_simulation": {
             "days": 56,
             "totals": {p: {"stockout_days": 1.0, "lost_units": 2.0, "fill_rate": 0.9,
-                           "avg_inventory": 10.0, "n_orders": 3.0} for p in ("agentic", "naive")},
+                           "avg_inventory": 10.0, "n_orders": 3.0, "holding_cost": 1.0,
+                           "ordering_cost": 75.0, "lost_sales_cost": 2.0, "total_cost": 78.0}
+                       for p in ("agentic", "naive")},
             "by_item": [{"item_id": "A", "stockout_days_agentic": 1}],
+            "cost_assumptions": {"ordering_cost_per_order": 25.0, "lost_sales_penalty": 1.0},
+        },
+        "rolling_holdout": {
+            "n_origins": 2, "n_items": 1, "n_cases": 2, "origins": ["2026-01-01", "2026-01-08"],
+            "by_model": {SELECTED: {"mae": 1.0, "rmse": 1.5, "mape": 0.2, "wape": 0.1, "n": 14}},
+            "by_origin": [{"origin": "2026-01-01", "items": 1, "mae_selected": 1.0,
+                           "mae_naive": 2.0, "win_rate": 1.0}],
+            "wins": 1, "win_rate_vs_naive": 0.5,
         },
         "scenario_evaluation": {"n_scenarios": 1, "recall": 1.0, "precision": 1.0,
                                 "verdict_accuracy": 1.0, "grounding_pass_rate": 1.0,
@@ -125,6 +145,102 @@ def test_render_report_sections() -> None:
                                                "verdict": "APPROVED"}]},
     }
     md = render_report(summary)
-    for heading in ("# Evaluation Report", "## 1.", "## 2.", "## 3.", "## 4.",
-                    "## Limitations"):
+    for heading in ("# Evaluation Report", "## 1.", "### 1a.", "### 1b.", "## 2.", "## 3.",
+                    "## 4. Critic rule coverage test", "## Limitations"):
         assert heading in md
+    assert "Win rate of the agent-selected model vs seasonal-naive: 50%" in md
+    assert "Total cost over the window" in md
+
+
+def _sim(avg_inventory: float, n_orders: int, lost_units: float) -> SimulationResult:
+    return SimulationResult(policy="p", days=73, total_demand=100.0, served=100.0 - lost_units,
+                            lost_units=lost_units, stockout_days=0, fill_rate=1.0,
+                            avg_inventory=avg_inventory, n_orders=n_orders)
+
+
+def test_policy_cost_components() -> None:
+    # 73 days = 0.2 years: holding = 100 units x 2.0 x 0.25 x 0.2 = 10.
+    cost = policy_cost(_sim(100.0, 4, 5.0), unit_cost=2.0, holding_cost_rate=0.25,
+                       ordering_cost=25.0, lost_sales_penalty=1.5)
+    assert cost["holding_cost"] == pytest.approx(10.0)
+    assert cost["ordering_cost"] == pytest.approx(100.0)
+    assert cost["lost_sales_cost"] == pytest.approx(15.0)  # 5 units x 2.0 x 1.5
+    assert cost["total_cost"] == pytest.approx(125.0)
+
+
+def test_aggregate_sums_costs() -> None:
+    sims = {"agentic": _sim(100.0, 4, 0.0), "naive": _sim(50.0, 1, 10.0)}
+    costs = [{p: policy_cost(r, 2.0, 0.25, 25.0) for p, r in sims.items()} for _ in range(2)]
+    totals = aggregate([sims, sims], costs)
+    assert totals["agentic"]["total_cost"] == pytest.approx(2 * (10.0 + 100.0))
+    assert totals["naive"]["ordering_cost"] == pytest.approx(50.0)
+    assert "total_cost" not in aggregate([sims])["agentic"]
+
+
+def test_rolling_origins_are_weekly_and_before_last_date() -> None:
+    origins = rolling_origins(pd.Timestamp("2026-03-29"), 3)
+    assert [str(o.date()) for o in origins] == ["2026-03-08", "2026-03-15", "2026-03-22"]
+
+
+def test_truncate_at_origin_has_no_look_ahead(synthetic_dataset) -> None:
+    origin = synthetic_dataset.last_date - pd.Timedelta(days=14)
+    history, actuals = truncate_at_origin(synthetic_dataset, origin, horizon=7)
+    assert history.last_date == origin
+    assert history.future_actuals is None
+    assert "units" not in history.future_calendar.columns
+    assert actuals["date"].min() == origin + pd.Timedelta(days=1)
+    assert actuals["date"].max() == origin + pd.Timedelta(days=7)
+    assert set(history.future_calendar["date"]) == set(actuals["date"])
+
+
+def test_summarise_rolling_win_rate() -> None:
+    rows = []
+    for origin, sel_err, naive_err in (("o1", 1.0, 3.0), ("o2", 2.0, 1.0)):
+        for model, err in ((SELECTED, sel_err), (NAIVE, naive_err)):
+            rows += [{"origin": origin, "item_id": "A", "model": model, "date": d,
+                      "actual": 10.0, "yhat": 10.0 + err} for d in range(7)]
+    out = summarise_rolling(pd.DataFrame(rows))
+    assert out["n_cases"] == 2 and out["wins"] == 1
+    assert out["win_rate_vs_naive"] == 0.5
+    assert out["by_model"][SELECTED]["n"] == 14
+    assert out["by_model"][SELECTED]["mae"] == pytest.approx(1.5)
+
+
+def test_rolling_holdout_points_reruns_pipeline_and_reuses_cache(settings, repository) -> None:
+    dataset = repository.dataset
+    item = dataset.item_ids[0]
+    calls: list[tuple[str, str]] = []
+    points = rolling_holdout_points(dataset, repository.inventory_params, settings,
+                                    item_ids=[item], n_origins=2,
+                                    on_item=lambda o, i: calls.append((o, i)))
+    assert len(calls) == 2
+    assert set(points["model"]) >= {SELECTED, NAIVE}
+    for origin, g in points.groupby("origin"):
+        start = pd.Timestamp(origin)
+        dates = pd.to_datetime(g["date"])
+        assert dates.min() > start and dates.max() <= start + pd.Timedelta(days=7)
+        truth = dataset.sales[(dataset.sales["item_id"] == item)
+                              & dataset.sales["date"].isin(dates)]
+        assert g[g["model"] == SELECTED]["actual"].sum() == pytest.approx(truth["units"].sum())
+    assert summarise_rolling(points)["n_cases"] == 2
+
+    calls.clear()
+    again = rolling_holdout_points(dataset, repository.inventory_params, settings,
+                                   item_ids=[item], n_origins=2, cached=points,
+                                   on_item=lambda o, i: calls.append((o, i)))
+    assert calls == []
+    assert len(again) == len(points)
+
+
+def test_rolling_holdout_points_records_failed_runs(settings, repository, monkeypatch) -> None:
+    def boom(self, item_id, overrides=None):
+        raise RuntimeError("node failed\ndetails")
+
+    monkeypatch.setattr(PipelineRunner, "run_item", boom)
+    failures: list[dict] = []
+    points = rolling_holdout_points(repository.dataset, repository.inventory_params, settings,
+                                    item_ids=[repository.item_ids[0]], n_origins=1,
+                                    failures=failures)
+    assert points.empty
+    assert failures == [{"origin": failures[0]["origin"], "item_id": repository.item_ids[0],
+                         "error": "node failed"}]

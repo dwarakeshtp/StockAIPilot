@@ -2,12 +2,19 @@
 from __future__ import annotations
 
 import html
+
 import streamlit as st
 
-from dashboard.components.state import (
-    api, get_product, results, run_pipeline, selected_item, selected_result,
-)
 from dashboard.components.pipeline_count import fetch_pipeline_item_ids
+from dashboard.components.state import (
+    MAX_BATCH,
+    api,
+    get_product,
+    results,
+    run_pipeline,
+    selected_item,
+    selected_result,
+)
 
 st.markdown("""
 <style>
@@ -101,20 +108,17 @@ else:
 
 # Product-count execution control
 total_products = int(api().system_info()["items"])
-default_count = min(12, max(1, total_products))
-run_left, run_right, run_note = st.columns([1.0, 1.25, 1.5], vertical_alignment="bottom")
+batch_limit = min(MAX_BATCH, max(1, total_products))
+# Single-item runs use "Run item" in the sidebar; this control runs a batch.
+run_left, run_note = st.columns([1.25, 2.75], vertical_alignment="bottom")
 with run_left:
-    if st.button("▶  Run selected product", type="primary", use_container_width=True,
-                 disabled=not item_id, key="orch_run_selected"):
-        run_pipeline([item_id])
-        st.rerun()
-with run_right:
     product_count = st.number_input(
-        "Number of products", min_value=1, max_value=max(1, total_products),
-        value=default_count, step=1, key="orch_product_count",
-        help=f"Choose how many products to process (up to {total_products:,} available products).",
+        "Number of products", min_value=1, max_value=batch_limit,
+        value=min(12, batch_limit), step=1, key="orch_product_count",
+        help=f"Up to {batch_limit} products per run from the dashboard. Use POST /jobs or "
+             "scripts/run_pipeline.py for larger batches.",
     )
-    if st.button(f"Run pipeline for {int(product_count)} products",
+    if st.button(f"Run pipeline for {int(product_count)} products", type="primary",
                  use_container_width=True, key="orch_run_product_count"):
         selected_ids = fetch_pipeline_item_ids(int(product_count))
         if selected_ids:
@@ -123,7 +127,8 @@ with run_right:
         else:
             st.error("No products were returned by the API.")
 with run_note:
-    st.caption(f"{total_products:,} products available · Runs Forecast, Risk, Inventory Planning and Critic for each product.")
+    st.caption(f"{total_products:,} products available · runs Forecast, Risk, Inventory "
+               f"Planning and Critic for each product (max {batch_limit} per run).")
 
 result = selected_result()
 all_results = results()
@@ -151,7 +156,7 @@ if result:
         ("Critic & Approval", "✓", "#d97706", "#fff4e5", critic_entries, critic_output, "Validation & review", "05"),
     ]
     cols = st.columns([1, .12, 1, .12, 1, .12, 1], gap="small")
-    for index, (title, icon, color, soft, entries, output, detail, step) in enumerate(cards):
+    for index, (title, icon, color, soft, entries, output, detail, _step) in enumerate(cards):
         with cols[index * 2]:
             duration = f"{sum(t.duration_ms for t in entries) / 1000:.2f}s" if entries else "—"
             _agent_card(title, icon, color, soft, "Completed" if entries else "Not run",
@@ -168,7 +173,7 @@ if result:
         ("Reorder quantity", f"{result.inventory.reorder_qty:,} units"),
         ("Order value", f"${result.inventory.order_value:,.2f}"),
     ]
-    for col, (label, value) in zip(kpis, kpi_values):
+    for col, (label, value) in zip(kpis, kpi_values, strict=False):
         with col:
             st.markdown(f'<div class="sp-kpi"><div class="sp-kpi-label">{label}</div><div class="sp-kpi-value">{value}</div></div>', unsafe_allow_html=True)
 
@@ -198,7 +203,7 @@ else:
         ("Forecast Agent", "◈", "#2874f0", "#eaf1ff", "Demand model selection and 7-day forecast", "Model & forecast"),
         ("Risk & Uncertainty", "⬡", "#8b5cf6", "#f2edff", "Confidence scoring and anomaly detection", "Risk signals"),
         ("Inventory Planning", "▤", "#0b9b78", "#e6f7f2", "Safety stock, reorder point and quantity", "Replenishment"),
-        ("Critic & Approval", "✓", "#d97706", "#fff4e5", "13 validation rules and recommendation review", "Decision checks"),
+        ("Critic & Approval", "✓", "#d97706", "#fff4e5", "14 validation rules and recommendation review", "Decision checks"),
     ]
     for index, (title, icon, color, soft, output, detail) in enumerate(placeholders):
         with cols[index * 2]:
