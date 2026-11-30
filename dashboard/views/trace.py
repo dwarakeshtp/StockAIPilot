@@ -69,16 +69,25 @@ st.markdown(
     .tr-note{font-size:.72rem;color:#8290a4;margin-top:3px}
     div[data-testid="stPlotlyChart"]{background:#fff;border:1px solid #e5eaf2;border-radius:15px;padding:8px;box-shadow:0 3px 12px #12284b08}
     div[data-testid="stExpander"]{border:1px solid #e4eaf3;border-radius:12px;background:#fff}
-    .tr-flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 4px}
-    .tr-step{display:flex;align-items:center;gap:7px;padding:7px 11px;background:#fff;
-      border:1px solid #e4eaf3;border-top:3px solid var(--c);border-radius:11px;
-      box-shadow:0 2px 8px #12284b08}
-    .tr-step-name{font-size:12px;font-weight:850;color:#142238}
-    .tr-step-time{font-size:10.5px;color:#7a8aa0;font-weight:650}
+    .tr-flow{display:flex;flex-wrap:wrap;align-items:stretch;row-gap:14px;margin:12px 0 8px}
+    .tr-step{flex:1 1 0;min-width:124px;padding:14px 14px 13px;background:#fff;
+      border:1px solid #e4eaf3;border-top:3px solid var(--c);border-radius:13px;
+      box-shadow:0 2px 10px #12284b08}
+    .tr-step-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+    .tr-step-no{font-size:10px;font-weight:850;letter-spacing:.8px;color:#9aa6b7}
+    .tr-step-ok{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+      font-size:12px;font-weight:900;color:var(--c);background:color-mix(in srgb,var(--c) 14%,#fff)}
+    .tr-step-name{font-size:13.5px;font-weight:850;color:#142238;line-height:1.2}
+    .tr-step-time{font-size:11.5px;color:#64748b;font-weight:650;margin-top:3px}
+    .tr-step-llm{display:inline-block;margin-top:6px;font-size:10px;font-weight:800;color:#b45309;
+      background:#fff4e5;border-radius:999px;padding:2px 8px}
     .tr-step-err{border-color:#f5c7cb;background:#fdecee}
-    .tr-arrow{color:#b6c2d2;font-weight:900}
-    .tr-loop{font-size:10.5px;font-weight:850;color:#b45309;background:#fff4e5;
-      border:1px dashed #f6dcb1;border-radius:999px;padding:3px 9px}
+    .tr-step-err .tr-step-ok{color:#c0313b;background:#fbd9dc}
+    .tr-link{flex:0 0 22px;height:2px;background:#d6dee9;position:relative;align-self:center}
+    .tr-link::after{content:"";position:absolute;right:-1px;top:-3px;border:4px solid transparent;
+      border-left:6px solid #d6dee9;border-right:0}
+    .tr-loop{flex:0 0 auto;align-self:center;margin:0 10px;font-size:10.5px;font-weight:850;color:#b45309;
+      background:#fff4e5;border:1px dashed #f6dcb1;border-radius:999px;padding:5px 11px}
     .tr-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
     .tr-chip{font-size:11.5px;color:#425875;background:#fff;border:1px solid #e2e9f4;
       border-radius:999px;padding:4px 11px}
@@ -168,15 +177,17 @@ for i, entry in enumerate(trace):
     if entry.node in seen_nodes and entry.node == "forecast":
         chips.append('<span class="tr-loop">↺ Critic asked for a revision</span>')
     elif i:
-        chips.append('<span class="tr-arrow">→</span>')
+        chips.append('<span class="tr-link"></span>')
     seen_nodes.add(entry.node)
     ok = entry.status == "success"
+    llm = (f'<span class="tr-step-llm">LLM · {html.escape(entry.llm_provider)}</span>'
+           if entry.llm_provider else "")
     chips.append(
         f'<div class="tr-step{"" if ok else " tr-step-err"}" style="--c:{color}" title="{html.escape(name)}">'
-        f'<span>{"✓" if ok else "✖"}</span><div><div class="tr-step-name">'
-        f'{html.escape(entry.node.replace("_", " ").title())}</div>'
-        f'<div class="tr-step-time">{format_duration(entry.duration_ms)}'
-        f'{" · " + html.escape(entry.llm_provider) if entry.llm_provider else ""}</div></div></div>')
+        f'<div class="tr-step-top"><span class="tr-step-no">STEP {entry.step:02d}</span>'
+        f'<span class="tr-step-ok">{"✓" if ok else "✖"}</span></div>'
+        f'<div class="tr-step-name">{html.escape(entry.node.replace("_", " ").title())}</div>'
+        f'<div class="tr-step-time">{format_duration(entry.duration_ms)}</div>{llm}</div>')
 st.markdown("")
 st.markdown('<div class="tr-section">Workflow</div><div class="tr-note">Each step in the order it ran, '
             'coloured by agent.</div>', unsafe_allow_html=True)
