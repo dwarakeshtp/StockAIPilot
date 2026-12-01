@@ -1,4 +1,6 @@
-# Demo Script (about 9 minutes)
+# Demo Script and Qualitative Review
+
+## Demo (about 9 minutes)
 
 **Before you start:** run `scripts/dev.sh`, open http://localhost:8501 and click **Run all**
 once so every page has results. Add an LLM key to `.env` for LLM-written explanations
@@ -20,17 +22,38 @@ once so every page has results. Add an LLM key to `.env` for LLM-written explana
 **Closing line:** "Numbers come from code, words from the LLM, and nothing reaches the
 planner unchecked."
 
-## Slide outline (10 slides)
+The slides are in
+[`presentation/StockPilot_AI_Presentation.pptx`](presentation/StockPilot_AI_Presentation.pptx).
 
-1. **Title:** StockPilot AI: agentic demand forecasting and reorder recommendations.
-2. **Problem:** weekly reorder decisions, uncertainty, and the cost of stockouts vs
-   overstock.
-3. **Scope:** one store, FOODS, 7-day horizon, human approval.
-4. **Data:** M5, stockout-aware cleaning, simulated inventory (say so clearly).
-5. **Architecture:** diagram from [architecture.md](architecture.md).
-6. **The agents and the Critic loop:** workflow diagram plus one line per agent.
-7. **Trust by design:** fact-checked LLM text, 14 Critic rules, traces, Planner Copilot.
-8. **Live demo** (table above).
-9. **Results:** forecast accuracy, stockouts and cost, Critic coverage, with the honest
-   caveats.
-10. **Limitations, next steps, Q&A.**
+## Qualitative review
+
+Complements the numbers in [evaluation_report.md](evaluation_report.md) and the
+[final report](report/StockPilot_AI_Final_Report.pdf).
+
+### Explainability
+
+| Question a planner asks | Where the answer is |
+|---|---|
+| Why this model? | Item Analysis > Forecast: backtest scores per model |
+| Why this quantity? | Item Analysis > Inventory: safety stock, reorder point, stock projection |
+| Can I trust it? | Confidence score, risk level and Critic findings |
+| What happened inside? | Execution Trace: every step with inputs, outputs and reasoning |
+| What if things change? | What-if panel and Planner Copilot |
+
+### Agent collaboration
+
+* **Hand-offs work:** forecast error lowers confidence, which raises safety stock and the
+  order quantity.
+* **Feedback loop:** for Hass Avocado the models disagreed by about 70%, so the Critic asked
+  for the ensemble. Problems remained, so it escalated to a human instead of looping.
+* **Catching what one agent misses:** for Bananas the Inventory Agent said HOLD because an
+  order was on the way; the Critic saw it arrives *after* stock runs out and escalated.
+* **Weakness:** the Critic is rule-based, so new kinds of problems need new rules.
+
+### Demo feedback
+
+Fill in after the presentation:
+
+| Reviewer | Understood the recommendation? (1-5) | Trust (1-5) | Most useful page | Suggestions |
+|---|---|---|---|---|
+| | | | | |

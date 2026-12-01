@@ -25,14 +25,14 @@
 | Performance metrics | ✅ | Insights page |
 | **Evaluation** | | |
 | Forecast accuracy, inventory KPIs, stockout simulation | ✅ | [evaluation_report.md](evaluation_report.md) |
-| Explainability and collaboration review | ✅ | [final_report.md](final_report.md) section 4 |
-| Demo feedback | ⬜ | Template in final report 4.3 (fill in after the demo) |
+| Explainability and collaboration review | ✅ | [demo_script.md](demo_script.md#qualitative-review) |
+| Demo feedback | ⬜ | Template in [demo_script.md](demo_script.md#demo-feedback) (fill in after the demo) |
 | **Deliverables** | | |
 | Architecture and workflow diagrams | ✅ | [architecture.md](architecture.md) |
 | Dataset documentation | ✅ | [dataset.md](dataset.md) |
 | Working prototype and demo | ✅ | `scripts/dev.sh`, [demo_script.md](demo_script.md) |
-| Final report | ✅ | [final_report.md](final_report.md) |
-| Presentation deck | ⬜ | Outline in [demo_script.md](demo_script.md); slides to be built |
+| Final report | ✅ | [StockPilot_AI_Final_Report.pdf](report/StockPilot_AI_Final_Report.pdf) |
+| Presentation deck | ✅ | [StockPilot_AI_Presentation.pptx](presentation/StockPilot_AI_Presentation.pptx) |
 | **Stretch goals** | | |
 | Demand shock detection | ✅ | Spike / drop detection in the Risk Agent |
 | LLM-powered explanations | ✅ | OpenRouter / Cohere, fact-checked |
