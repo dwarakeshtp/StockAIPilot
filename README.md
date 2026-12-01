@@ -146,6 +146,42 @@ ruff check src tests scripts dashboard               # lint
 | 🎛️ **Orchestrate** | Choose products, run the agents and watch each one's status |
 | 📊 **Insights** · ⚙️ **AI Settings** | Evaluation results · the backend's live settings |
 
+<p align="center">
+  <img src="docs/images/dashboard/home.png" alt="Home: KPIs, demand outlook, inventory health, recommended actions and the Planner Copilot" width="100%">
+  <br><sub><b>Home</b> · KPIs, demand outlook, inventory health, recommended actions and the Planner Copilot</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/review.png" alt="Review and Approval: approval inbox sorted by risk">
+      <br><sub><b>Review & Approval</b> · approval inbox, riskiest first, with bulk approval</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/analysis.png" alt="Item Analysis: forecast KPIs and the 7-day forecast chart">
+      <br><sub><b>Item Analysis</b> · model choice, backtest error and the 7-day forecast</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/trace.png" alt="Execution Trace: every workflow step including the Critic revision loop">
+      <br><sub><b>Execution Trace</b> · every step, including the Critic's revision loop</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/orchestrate.png" alt="Orchestrate: pick products and see each agent's result">
+      <br><sub><b>Orchestrate</b> · pick products, run the agents, see each agent's result</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/images/dashboard/insights.png" alt="Insights: forecast accuracy and model selection results" width="70%">
+      <br><sub><b>Insights</b> · out-of-sample accuracy, backtest scores and model selections</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Screenshots show the 20 demo products with Hass Avocado selected. Inventory inputs are simulated.</sub>
+
 ## 📊 Results
 
 Scored on 20 products against real sales the system had not seen
