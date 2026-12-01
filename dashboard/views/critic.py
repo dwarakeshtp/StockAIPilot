@@ -9,7 +9,8 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
-from dashboard.components.cards import reason_card
+from dashboard.components.cards import page_hero, reason_card
+from dashboard.components.formatting import model_label
 from dashboard.components.copilot import render_copilot
 from dashboard.components.state import (
     ITEM_KEY,
@@ -214,6 +215,9 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+page_hero("StockPilot AI · Human in the loop", "Review & Approval",
+          "Approve, modify or reject AI replenishment recommendations after checking the Critic's findings.",
+          badge="Planner approval required", tone="amber")
 recommendations = api().recommendations()
 _render_inbox(recommendations)
 st.divider()
@@ -301,7 +305,7 @@ if not critic.grounding_passed:
 if result.revision_count:
     st.success(
         f"The Critic requested {result.revision_count} forecast revision(s). "
-        f"The final forecast model is {result.forecast.model_used}.",
+        f"The final forecast model is {model_label(result.forecast.model_used)}.",
         icon=":material/autorenew:",
     )
 if rec.key_risks:

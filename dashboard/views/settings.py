@@ -5,26 +5,12 @@ import html
 
 import streamlit as st
 
+from dashboard.components.cards import page_hero
 from dashboard.components.state import get_settings, system_info
 
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"]{max-width:100%!important;padding:1.3rem 1.5rem 2rem!important}
-/* Hero banner */
-.sp-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:18px;
- padding:24px 28px;margin-bottom:18px;border-radius:18px;
- background:radial-gradient(circle at 88% 20%,rgba(33,212,232,.28),transparent 42%),
-            linear-gradient(120deg,#0d1b2d 0%,#16325a 55%,#286ff0 130%);
- box-shadow:0 10px 30px rgba(13,27,45,.18)}
-.sp-hero::after{content:"";position:absolute;right:-60px;bottom:-90px;width:260px;height:260px;border-radius:50%;
- background:rgba(255,255,255,.05)}
-.sp-eye{color:#7fd8ff;font-size:.68rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
-.sp-hero .sp-title{color:#fff;font-size:1.85rem;font-weight:900;letter-spacing:-.04em;margin-top:4px}
-.sp-hero .sp-sub{color:#c4d2e2;font-size:.84rem;margin-top:6px;max-width:640px;line-height:1.5}
-.sp-status{position:relative;z-index:1;display:inline-flex;align-items:center;padding:8px 13px;border-radius:99px;background:rgba(21,155,98,.18);
- border:1px solid rgba(80,220,150,.45);color:#7ff0b8;font-size:.72rem;font-weight:800;white-space:nowrap}
-.sp-status b{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ee08f;margin-right:7px;
- box-shadow:0 0 0 4px rgba(62,224,143,.2)}
+[data-testid="stMainBlockContainer"]{max-width:100%!important}
 /* Section headers */
 .sp-sechead{display:flex;align-items:center;gap:11px;margin:26px 0 11px}
 .sp-secico{width:34px;height:34px;min-width:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;
@@ -71,7 +57,6 @@ st.markdown("""
 .sp-big{display:flex;align-items:baseline;gap:6px}
 .sp-big .sp-val{font-size:2rem}
 .sp-big span{color:#8491a3;font-size:.8rem;font-weight:700}
-@media(max-width:850px){.sp-hero{align-items:flex-start;flex-direction:column}.sp-hero .sp-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -93,12 +78,9 @@ def weight(label, value):
     pct=max(0,min(100,round(value*100)))
     st.markdown(f'<div class="sp-weight"><div class="sp-wlabel">{esc(label)}</div><div class="sp-track"><div class="sp-fill" style="width:{pct}%"></div></div><div class="sp-wval">{pct}%</div></div>', unsafe_allow_html=True)
 
-st.markdown("""
-<div class="sp-hero"><div><div class="sp-eye">StockPilot AI · Control plane</div>
-<div class="sp-title">AI Configuration Studio</div>
-<div class="sp-sub">Understand the models, forecasting rules, risk thresholds and inventory policies behind agent decisions.</div></div>
-<div class="sp-status"><b></b>Effective configuration loaded</div></div>
-""", unsafe_allow_html=True)
+page_hero("StockPilot AI · Control plane", "AI Configuration Studio",
+          "Understand the models, forecasting rules, risk thresholds and inventory policies behind agent decisions.",
+          badge="Effective configuration loaded", tone="blue")
 
 try:
     info=system_info()

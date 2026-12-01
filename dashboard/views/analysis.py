@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from dashboard.components.cards import page_hero
 from dashboard.components.state import get_product, selected_result
 
 SECTIONS = Path(__file__).resolve().parents[1] / "sections"
@@ -43,6 +44,9 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+page_hero("StockPilot AI · Agent workspaces", "Item Analysis",
+          "Forecast, risk and inventory reasoning for one product, agent by agent.",
+          badge="Forecast · Risk · Inventory", tone="blue")
 result = selected_result()
 if result is None:
     st.info("No agent results for this item yet. Use **Run item** or **Run all** in the sidebar.")
@@ -64,7 +68,7 @@ st.markdown(
     <div class="ia-head">
       <div class="ia-icon">🛒</div>
       <div class="ia-body">
-        <div class="ia-eyebrow">ITEM ANALYSIS</div>
+        <div class="ia-eyebrow">SELECTED PRODUCT</div>
         <div class="ia-name">{html.escape(product.name)}</div>
         <div class="ia-meta"><span>{html.escape(product.department)}</span>
           <span>Sold per {html.escape(product.unit)}</span><span>{html.escape(product.item_id)}</span>

@@ -52,3 +52,13 @@ def action_badge(action: InventoryAction) -> None:
 
 def pct(value: float | None, digits: int = 0) -> str:
     return "-" if value is None else f"{value:.{digits}%}"
+
+
+# Display names for forecast models, used everywhere a model is shown.
+MODEL_NAMES = {"arima": "ARIMA", "prophet": "Prophet", "ensemble": "Ensemble",
+               "seasonal_naive": "Same as last week", "agent_selected": "Agent-selected"}
+
+
+def model_label(name: object) -> str:
+    """``"seasonal_naive"`` -> ``"Same as last week"``; unknown names pass through."""
+    return MODEL_NAMES.get(str(name), str(name))

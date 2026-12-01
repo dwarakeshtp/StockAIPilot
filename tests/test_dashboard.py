@@ -63,7 +63,9 @@ def test_chart_builders_return_figures(pipeline_output) -> None:
 def test_forecast_figure_contains_selected_model(pipeline_output) -> None:
     result, history = pipeline_output
     names = [t.name for t in forecast_figure(history, result).data]
-    assert f"Forecast ({result.forecast.model_used})" in names
+    from dashboard.components.formatting import model_label
+
+    assert f"Forecast ({model_label(result.forecast.model_used)})" in names
     assert "80% interval" in names
 
 

@@ -9,7 +9,7 @@ from typing import Any
 
 import streamlit as st
 
-from dashboard.components.cards import reason_card
+from dashboard.components.cards import page_hero, reason_card
 from dashboard.components.charts import AGENT_STYLES, format_duration, trace_timeline_figure
 from dashboard.components.state import get_product, selected_result, what_if_results
 
@@ -58,9 +58,6 @@ st.markdown(
     .tr-product-meta{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
     .tr-product-meta span{padding:4px 9px;background:#edf3fc;color:#425875;border-radius:6px;font-size:11px;font-weight:700}
     .tr-product-profile{font-size:12px;color:#718096;margin-top:7px}
-    .tr-hero{padding:15px 19px;margin-bottom:17px;background:linear-gradient(110deg,#fff,#f6f9ff);border:1px solid #e2e9f4;border-radius:14px}
-    .tr-title{font-size:1.7rem;font-weight:900;letter-spacing:-.04em;color:#101b30}
-    .tr-sub{font-size:.8rem;color:#718096;margin-top:4px}
     .tr-kpi{height:100%;min-height:106px;padding:13px 14px;background:#fff;border:1px solid #e4eaf3;border-top:3px solid var(--accent);border-radius:14px;box-shadow:0 3px 12px #12284b08}
     .tr-kpi-label{font-size:10px;font-weight:850;letter-spacing:.6px;color:#718096}
     .tr-kpi-value{font-size:1.45rem;font-weight:900;color:#142238;margin-top:8px}
@@ -111,6 +108,9 @@ safe_department = html.escape(product.department)
 safe_unit = html.escape(product.unit)
 safe_profile = html.escape(product.profile_note or "Demand and inventory workflow trace")
 
+page_hero("StockPilot AI · LangGraph execution monitoring", "Execution Trace",
+          "Understand what each agent received, what it produced and how the workflow progressed.",
+          badge="Workflow observability", tone="violet")
 st.markdown(
     f"""
     <div class="tr-product">
@@ -121,11 +121,6 @@ st.markdown(
         <div class="tr-product-meta"><span>{safe_department}</span><span>Sold per {safe_unit}</span></div>
         <div class="tr-product-profile">{safe_profile}</div>
       </div>
-    </div>
-    <div class="tr-hero">
-      <div class="tr-eyebrow">LANGGRAPH / EXECUTION MONITORING</div>
-      <div class="tr-title">Execution trace</div>
-      <div class="tr-sub">Understand what each agent received, what it produced and how the workflow progressed.</div>
     </div>
     """,
     unsafe_allow_html=True,

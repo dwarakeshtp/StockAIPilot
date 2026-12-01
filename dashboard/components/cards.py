@@ -8,6 +8,8 @@ from collections.abc import Iterable
 
 import streamlit as st
 
+from dashboard.components.formatting import MODEL_NAMES
+
 # Injected once, globally, by dashboard/app.py.
 CARD_CSS = """
 .cr-card{background:#fff;border:1px solid #e3eaf4;border-left:3px solid #286ff0;border-radius:12px;
@@ -29,9 +31,86 @@ CARD_CSS = """
 .cr-card.risk{border-left-color:#e8a33d}.cr-card.risk .cr-num{background:#fff4e5;color:#c57b13}
 .cr-card.ai{border-left-color:#7c3aed}.cr-card.ai .cr-num{background:#f3e8ff;color:#7c3aed}
 .cr-card.ok{border-left-color:#0b9b78}.cr-card.ok .cr-num{background:#e6f7f2;color:#0b8a55}
+
+/* Shared page banner (page_hero) */
+.sp-page-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;
+  gap:18px;padding:22px 26px;margin:0 0 18px;border-radius:18px;
+  background:radial-gradient(circle at 86% 18%,var(--hero-glow),transparent 44%),
+             linear-gradient(120deg,#0d1b2d 0%,#16325a 55%,var(--hero-end) 135%);
+  box-shadow:0 10px 30px rgba(13,27,45,.18)}
+.sp-page-hero::after{content:"";position:absolute;right:-60px;bottom:-95px;width:260px;height:260px;
+  border-radius:50%;background:rgba(255,255,255,.05)}
+.sp-page-hero-eyebrow{color:var(--hero-eye);font-size:.68rem;font-weight:850;letter-spacing:.14em;
+  text-transform:uppercase}
+.sp-page-hero-title{color:#fff;font-size:1.8rem;line-height:1.1;font-weight:900;letter-spacing:-.04em;
+  margin-top:5px}
+.sp-page-hero-sub{color:#c9d3e3;font-size:.84rem;margin-top:7px;max-width:680px;line-height:1.5}
+.sp-page-hero-badge{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;
+  padding:8px 13px;border-radius:99px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);
+  color:#eef4fb;font-size:.72rem;font-weight:800;white-space:nowrap}
+.sp-page-hero-badge b{width:8px;height:8px;border-radius:50%;background:var(--hero-dot);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--hero-dot) 25%,transparent)}
+@media(max-width:850px){.sp-page-hero{align-items:flex-start;flex-direction:column}
+  .sp-page-hero-title{font-size:1.45rem}}
 """
 
 Line = str | tuple[str, object]
+
+# (glow, gradient end, eyebrow colour, badge dot) per banner tone.
+HERO_TONES = {
+    "blue": ("rgba(33,212,232,.28)", "#286ff0", "#7fd8ff", "#3ee08f"),
+    "violet": ("rgba(133,80,215,.38)", "#5b4bd6", "#c4b5fd", "#a78bfa"),
+    "green": ("rgba(52,211,153,.30)", "#0b9877", "#86efcf", "#3ee08f"),
+    "amber": ("rgba(245,158,11,.30)", "#c2410c", "#fcd38d", "#fbbf24"),
+}
+
+
+def page_hero(eyebrow: str, title: str, subtitle: str, badge: str = "",
+              tone: str = "blue") -> None:
+    """The dark gradient banner that opens every main page."""
+    glow, end, eye, dot = HERO_TONES.get(tone, HERO_TONES["blue"])
+    badge_html = (f'<div class="sp-page-hero-badge"><b></b>{html.escape(badge)}</div>'
+                  if badge else "")
+    st.markdown(
+        f'<div class="sp-page-hero" style="--hero-glow:{glow};--hero-end:{end};'
+        f'--hero-eye:{eye};--hero-dot:{dot}"><div>'
+        f'<div class="sp-page-hero-eyebrow">{html.escape(eyebrow)}</div>'
+        f'<div class="sp-page-hero-title">{html.escape(title)}</div>'
+        f'<div class="sp-page-hero-sub">{html.escape(subtitle)}</div></div>{badge_html}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# Display names shared by every table header and model label.
+_ACRONYMS = {"mae": "MAE", "rmse": "RMSE", "mape": "MAPE", "wape": "WAPE", "id": "ID",
+             "sku": "SKU", "llm": "LLM", "eta": "ETA", "utc": "UTC", "moq": "MOQ", "qty": "Qty"}
+
+
+def pretty_label(name: object) -> str:
+    """``"item_id"`` -> ``"Item ID"``, ``"stockout_days"`` -> ``"Stockout days"``."""
+    text = str(name)
+    if text in MODEL_NAMES:
+        return MODEL_NAMES[text]
+    if text == "n":
+        return "Days"  # metric sample size: days scored
+    if "_" not in text and not text.islower():
+        return text  # already a display label
+    words = [_ACRONYMS.get(w.lower(), w.lower()) for w in text.split("_") if w]
+    if not words:
+        return text
+    first = words[0]
+    words[0] = first if first.isupper() else first[:1].upper() + first[1:]
+    return " ".join(words)
+
+
+def pretty_table(frame):
+    """Copy of ``frame`` with readable column headers (and model-name index labels)."""
+    out = frame.rename(columns=pretty_label)
+    if out.index.dtype == object:  # only model names; item codes etc. stay as they are
+        out.index = [MODEL_NAMES.get(str(i), i) for i in out.index]
+    if out.index.name:
+        out.index.name = pretty_label(out.index.name)
+    return out
 
 
 def _rich(text: object) -> str:

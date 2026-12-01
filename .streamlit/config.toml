@@ -1,6 +1,10 @@
 [theme]
 base = "light"
 primaryColor = "#0071CE"
+# Table header row and grid lines for every st.dataframe / st.data_editor.
+dataframeHeaderBackgroundColor = "#EEF3FB"
+dataframeHeaderTextColor = "#17263D"
+dataframeBorderColor = "#E5EAF2"
 
 [server]
 headless = true

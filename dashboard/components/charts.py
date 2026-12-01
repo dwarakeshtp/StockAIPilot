@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
-from dashboard.components.formatting import PLOT_COLORS
+from dashboard.components.formatting import PLOT_COLORS, model_label
 from src.agents.schemas import AgentTraceEntry, PipelineResult
 
 _LAYOUT = {"margin": {"l": 10, "r": 10, "t": 40, "b": 10}, "hovermode": "x unified",
@@ -55,14 +55,14 @@ def forecast_figure(
         fill="toself", fillcolor=PLOT_COLORS["band"], line={"width": 0},
         name="80% interval", hoverinfo="skip"))
     selected = result.forecast.model_used
-    fig.add_trace(go.Scatter(x=fc["date"], y=fc["yhat"], name=f"Forecast ({selected})",
+    fig.add_trace(go.Scatter(x=fc["date"], y=fc["yhat"], name=f"Forecast ({model_label(selected)})",
                              mode="lines+markers",
                              line={"color": PLOT_COLORS.get(selected, "#0071CE"), "width": 3}))
     for model in show_models:
         if model == selected or model not in result.forecast.model_forecasts:
             continue
         mf = pd.DataFrame([p.model_dump() for p in result.forecast.model_forecasts[model]])
-        fig.add_trace(go.Scatter(x=mf["date"], y=mf["yhat"], name=model,
+        fig.add_trace(go.Scatter(x=mf["date"], y=mf["yhat"], name=model_label(model),
                                  line={"color": PLOT_COLORS.get(model), "dash": "dot"}))
     if actuals is not None and not actuals.empty:
         window = actuals[actuals["date"] <= pd.Timestamp(fc["date"].max())]
@@ -90,7 +90,7 @@ def backtest_figure(result: PipelineResult) -> go.Figure:
     fig.add_trace(go.Scatter(x=bt["date"], y=bt["yhat"], name="Predicted",
                              line={"color": PLOT_COLORS.get(result.forecast.model_used,
                                                             "#0071CE")}))
-    fig.update_layout(title=f"Rolling-origin backtest ({result.forecast.model_used})",
+    fig.update_layout(title=f"Rolling-origin backtest ({model_label(result.forecast.model_used)})",
                       **_LAYOUT)
     return fig
 
@@ -249,7 +249,7 @@ def metrics_comparison_figure(frame: pd.DataFrame, metric: str) -> go.Figure:
     fig = go.Figure()
     for model in frame["model"].unique():
         sub = frame[frame["model"] == model]
-        fig.add_trace(go.Bar(x=sub["item_id"], y=sub[metric], name=model,
+        fig.add_trace(go.Bar(x=sub["item_id"], y=sub[metric], name=model_label(model),
                              marker_color=PLOT_COLORS.get(model)))
     fig.update_layout(barmode="group", title=f"Backtest {metric.upper()} by item and model",
                       **_LAYOUT)

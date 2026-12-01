@@ -5,6 +5,8 @@ import html
 
 import streamlit as st
 
+from dashboard.components.cards import page_hero
+from dashboard.components.formatting import model_label
 from dashboard.components.state import (
     MAX_BATCH,
     all_items,
@@ -19,13 +21,7 @@ from dashboard.components.state import (
 
 st.markdown("""
 <style>
-[data-testid="stMainBlockContainer"] { max-width:100% !important; padding:1.2rem 1.5rem 2rem !important; }
-.sp-orch-hero { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:4px 0 15px; border-bottom:1px solid #e2e8f0; margin-bottom:18px; }
-.sp-orch-eyebrow { color:#2874f0; font-size:.68rem; font-weight:850; letter-spacing:.13em; text-transform:uppercase; margin-bottom:5px; }
-.sp-orch-title { color:#122039; font-size:1.75rem; line-height:1.1; font-weight:900; letter-spacing:-.04em; }
-.sp-orch-subtitle { color:#52647b; font-size:.84rem; margin-top:5px; }
-.sp-orch-runpill { display:inline-flex; align-items:center; gap:7px; padding:7px 11px; background:#eaf8f0; color:#087a4b; border:1px solid #c6ecd7; border-radius:999px; font-size:.72rem; font-weight:800; white-space:nowrap; }
-.sp-orch-dot { width:7px; height:7px; background:#16a36a; border-radius:50%; }
+[data-testid="stMainBlockContainer"] { max-width:100% !important; }
 .sp-orch-section { color:#142238; font-size:.98rem; font-weight:850; margin:5px 0 3px; }
 .sp-orch-muted { color:#64748b; font-size:.74rem; margin-bottom:10px; }
 .sp-orch-product { display:flex; align-items:center; gap:12px; padding:13px 15px; background:#fff; border:1px solid #e1e8f0; border-radius:13px; box-shadow:0 3px 12px rgba(18,40,75,.035); margin-bottom:12px; }
@@ -77,7 +73,7 @@ st.markdown("""
 .sp-step-meta.err { color:#c2343e; }
 .sp-callout { display:flex; gap:9px; align-items:flex-start; padding:10px 12px; margin-top:10px; border-radius:11px; font-size:.75rem; line-height:1.45; background:var(--soft); color:#2a3b55; border:1px solid var(--line); }
 .sp-callout b { color:var(--c); }
-@media(max-width:900px) { .sp-orch-title { font-size:1.4rem; } .sp-agent-card { min-height:180px; padding:10px; } }
+@media(max-width:900px) { .sp-agent-card { min-height:180px; padding:10px; } }
 </style>
 """, unsafe_allow_html=True)
 
@@ -125,16 +121,9 @@ def _trace_for(result, node_names: tuple[str, ...]):
     return [entry for entry in result.trace if entry.node in node_names]
 
 
-st.markdown("""
-<div class="sp-orch-hero">
-  <div>
-    <div class="sp-orch-eyebrow">StockPilot AI · Workflow command centre</div>
-    <div class="sp-orch-title">Orchestrate</div>
-    <div class="sp-orch-subtitle">Coordinate forecasting, risk assessment, inventory planning and recommendation review.</div>
-  </div>
-  <div class="sp-orch-runpill"><span class="sp-orch-dot"></span> LangGraph workflow</div>
-</div>
-""", unsafe_allow_html=True)
+page_hero("StockPilot AI · Workflow command centre", "Orchestrate",
+          "Coordinate forecasting, risk assessment, inventory planning and recommendation review.",
+          badge="LangGraph workflow", tone="green")
 
 item_id = selected_item()
 if item_id:
@@ -207,7 +196,7 @@ if result:
     fc_, rk_, iv_, cr_ = result.forecast, result.risk, result.inventory, result.critic
     cards = [
         ("02", "Forecast Agent", "📈", "#2874f0", "#eaf1ff", forecast_entries, "Selected model",
-         fc_.model_used.upper(), f"{fc_.total_forecast:,.0f} units over the next {fc_.horizon} days"),
+         model_label(fc_.model_used), f"{fc_.total_forecast:,.0f} units over the next {fc_.horizon} days"),
         ("03", "Risk & Uncertainty", "🛡️", "#8b5cf6", "#f2edff", risk_entries, "Risk level",
          rk_.risk_level.value, f"{rk_.confidence_score:.0f}/100 confidence · "
          f"{rk_.recent_anomaly_count} recent anomalies"),
@@ -235,7 +224,7 @@ if result:
     rec = critic.recommendation
     kpis = st.columns(4, gap="small")
     kpi_values = [
-        ("Forecast volume", f"{fc.total_forecast:,.0f} units", f"Next {fc.horizon} days · {fc.model_used}", "📈", "#2874f0", "#eaf1ff"),
+        ("Forecast volume", f"{fc.total_forecast:,.0f} units", f"Next {fc.horizon} days · {model_label(fc.model_used)}", "📈", "#2874f0", "#eaf1ff"),
         ("Risk confidence", f"{risk.confidence_score:.0f}/100", f"{risk.risk_level.value.title()} risk", "🛡️", "#8b5cf6", "#f2edff"),
         ("Reorder quantity", f"{inv.reorder_qty:,} units", f"{inv.action.value} · {inv.days_of_cover:.1f} days of cover", "📦", "#0b9b78", "#e6f7f2"),
         ("Order value", f"${inv.order_value:,.2f}", "Simulated unit costs", "💵", "#d97706", "#fff4e5"),
@@ -303,7 +292,7 @@ if result:
             st.markdown(
                 '<div class="sp-callout" style="--c:#b7791f;--soft:#fff8eb;--line:#f6deb0">🔁'
                 f'<div><b>Forecast revised {result.revision_count}×</b> after Critic feedback; '
-                f'final model: {_safe(fc.model_used)}.</div></div>', unsafe_allow_html=True)
+                f'final model: {_safe(model_label(fc.model_used))}.</div></div>', unsafe_allow_html=True)
         if rec.requires_human_review:
             st.markdown(
                 '<div class="sp-callout" style="--c:#c2343e;--soft:#fff5f5;--line:#f8d4d6">👤'

@@ -7,6 +7,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from dashboard.components.cards import MODEL_NAMES, page_hero, pretty_table
 from dashboard.components.state import api, get_product, results
 
 st.markdown("""
@@ -29,23 +30,8 @@ st.markdown("""
 .sp-cf-fmeta code{font-size:10.5px;background:#f1f4f9;color:#425875;padding:1px 6px;border-radius:5px}
 .sp-cf-fmsg{font-size:12.5px;color:#26364d;line-height:1.5}
 .sp-cf-clean{font-size:12.5px;color:#0f7a4d;background:#e7f6ef;border-radius:10px;padding:9px 12px}
-[data-testid="stMainBlockContainer"]{max-width:100%!important;padding:1.25rem 1.4rem 1.7rem!important}
-@media (max-width:850px){[data-testid="stMainBlockContainer"]{padding:1rem .9rem 1.5rem!important}}
+[data-testid="stMainBlockContainer"]{max-width:100%!important}
 
-/* Hero banner */
-.sp-insights-hero{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:18px;
- padding:24px 28px;margin:0 0 6px;border-radius:18px;
- background:radial-gradient(circle at 85% 15%,rgba(133,80,215,.38),transparent 45%),
-            linear-gradient(120deg,#0d1b2d 0%,#1b2f58 55%,#5b4bd6 135%);
- box-shadow:0 10px 30px rgba(13,27,45,.18)}
-.sp-insights-hero::after{content:"";position:absolute;right:-70px;bottom:-100px;width:280px;height:280px;border-radius:50%;
- background:rgba(255,255,255,.05)}
-.sp-insights-eyebrow{color:#c4b5fd;font-size:.68rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase}
-.sp-insights-title{color:#fff;font-size:1.85rem;line-height:1.1;font-weight:900;letter-spacing:-.04em;margin-top:5px}
-.sp-insights-sub{color:#c9d3e3;font-size:.84rem;margin-top:7px}
-.sp-insights-tag{position:relative;z-index:1;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:99px;
- background:rgba(255,255,255,.1);border:1px solid rgba(196,181,253,.45);color:#e9e3ff;font-size:.72rem;font-weight:800;white-space:nowrap}
-.sp-insights-tag b{width:8px;height:8px;border-radius:50%;background:#a78bfa;box-shadow:0 0 0 4px rgba(167,139,250,.25)}
 
 /* Section headers */
 .sp-insights-sechead{display:flex;align-items:center;gap:11px;margin:26px 0 11px}
@@ -81,7 +67,6 @@ st.markdown("""
 .sp-insights-snapshot{display:inline-flex;align-items:center;gap:8px;margin-top:10px;padding:6px 12px;border-radius:99px;
  background:#fff;border:1px solid #e4eaf1;color:#52647a;font-size:.7rem;font-weight:650}
 .sp-insights-snapshot b{color:#17263d}
-@media(max-width:850px){.sp-insights-hero{align-items:flex-start;flex-direction:column}.sp-insights-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -259,16 +244,9 @@ def _impact_chart(field: str, title: str, agentic: dict, naive: dict,
     return fig
 
 
-st.markdown("""
-<div class="sp-insights-hero">
-  <div>
-    <div class="sp-insights-eyebrow">StockPilot AI · Business intelligence</div>
-    <div class="sp-insights-title">Insights & Performance</div>
-    <div class="sp-insights-sub">Understand forecast quality, inventory impact and AI agent reliability.</div>
-  </div>
-  <div class="sp-insights-tag"><b></b>Evaluation workspace</div>
-</div>
-""", unsafe_allow_html=True)
+page_hero("StockPilot AI · Business intelligence", "Insights & Performance",
+          "Understand forecast quality, inventory impact and AI agent reliability.",
+          badge="Evaluation workspace", tone="violet")
 
 try:
     all_results = results()
@@ -378,14 +356,14 @@ if not frame.empty:
     with left:
         st.markdown('<div class="sp-insights-panel-title" style="--accent:#805ad5"><i></i>'
                     'Backtest scores (used to pick the model)</div>', unsafe_allow_html=True)
-        summary = frame.groupby("model")[metric_cols].mean().sort_values("wape")
+        summary = pretty_table(frame.groupby("model")[metric_cols].mean().sort_values("wape"))
         st.dataframe(
             summary.style.format(
-                {"mae": "{:.2f}", "rmse": "{:.2f}", "mape": "{:.1%}", "wape": "{:.1%}"},
+                {"MAE": "{:.2f}", "RMSE": "{:.2f}", "MAPE": "{:.1%}", "WAPE": "{:.1%}"},
                 na_rep="—",
-            ).highlight_min(subset=["mae", "rmse", "wape"], color="#e5f4eb"),
+            ).highlight_min(subset=["MAE", "RMSE", "WAPE"], color="#e5f4eb"),
             use_container_width=True,
-            height=min(240, 76 + 34 * len(summary)),
+            height=38 + 35 * len(summary),  # header + rows, no empty filler row
         )
         st.caption("In-sample: averages of each product's backtest, which the Forecast Agent "
                    "used to choose its model, so the chosen model looks best here by "
@@ -393,7 +371,8 @@ if not frame.empty:
     with right:
         st.markdown('<div class="sp-insights-panel-title" style="--accent:#286ff0"><i></i>'
                     'Forecast Agent selections</div>', unsafe_allow_html=True)
-        selected_counts = pd.Series([r.forecast.model_used for r in all_results.values()]).value_counts()
+        selected_counts = pd.Series([MODEL_NAMES.get(r.forecast.model_used, r.forecast.model_used)
+                                     for r in all_results.values()]).value_counts()
         st.bar_chart(selected_counts, horizontal=True, height=145, color="#286ff0")
         if not selected_counts.empty:
             st.caption(f"Most selected: **{selected_counts.index[0]}**")
@@ -411,11 +390,13 @@ if holdout:
     holdout_frame = pd.DataFrame(holdout.get("by_model", {})).T
     if not holdout_frame.empty:
         cols = [c for c in ["mae", "rmse", "mape", "wape"] if c in holdout_frame.columns]
+        shown = pretty_table(holdout_frame[cols])
         st.dataframe(
-            holdout_frame[cols].style.format(
-                {c: ("{:.1%}" if c in ("mape", "wape") else "{:.2f}") for c in cols},
+            shown.style.format(
+                {c: ("{:.1%}" if c in ("MAPE", "WAPE") else "{:.2f}") for c in shown.columns},
                 na_rep="—",
-            ).highlight_min(subset=[c for c in ["mae", "rmse", "wape"] if c in cols], color="#e5f4eb"),
+            ).highlight_min(subset=[c for c in ["MAE", "RMSE", "WAPE"] if c in shown.columns],
+                            color="#e5f4eb"),
             use_container_width=True,
         )
 
@@ -504,7 +485,7 @@ if sim and {"agentic", "naive"}.issubset(sim.get("totals", {})):
     by_item = pd.DataFrame(sim.get("by_item", []))
     if not by_item.empty:
         with st.expander("Explore product-level inventory results", expanded=False):
-            st.dataframe(by_item, hide_index=True, use_container_width=True)
+            st.dataframe(pretty_table(by_item), hide_index=True, use_container_width=True)
 else:
     st.markdown(
         '<div class="sp-insights-empty">Inventory simulation is not available in the evaluation snapshot.</div>',
@@ -533,7 +514,7 @@ if scen:
     scenario_rows = pd.DataFrame(scen.get("scenarios", []))
     if not scenario_rows.empty:
         with st.expander("Inspect scenario-level results", expanded=False):
-            st.dataframe(scenario_rows, hide_index=True, use_container_width=True)
+            st.dataframe(pretty_table(scenario_rows), hide_index=True, use_container_width=True)
 else:
     st.markdown('<div class="sp-insights-empty">Critic scenario evaluation is not available. Generate the evaluation snapshot to inspect recall, precision, verdict matching and grounding checks.</div>', unsafe_allow_html=True)
 
@@ -547,7 +528,7 @@ if all_results:
     product_result = all_results[selected_id]
     product = get_product(selected_id)
     p1, p2, p3, p4 = st.columns(4, gap="small")
-    _kpi(p1, "◈", "Selected model", str(product_result.forecast.model_used).upper(), product.name)
+    _kpi(p1, "◈", "Selected model", MODEL_NAMES.get(product_result.forecast.model_used, str(product_result.forecast.model_used)), product.name)
     _kpi(p2, "◎", "Risk level", str(product_result.risk.risk_level.value).upper(), "Risk Agent assessment", "#805ad5", "#f1edff")
     _kpi(p3, "✓", "Confidence", f"{product_result.risk.confidence_score:.0f}/100", "Forecast confidence", "#0b9877", "#e7f7f2")
     _kpi(p4, "▦", "Reorder quantity", f"{product_result.inventory.reorder_qty:,}", "Units recommended", "#d97706", "#fff4e5")
@@ -557,8 +538,8 @@ if all_results:
             for name, metrics in product_result.forecast.metrics_by_model.items()
         }).T
         with st.expander("View this product's model metrics", expanded=False):
-            st.dataframe(product_metrics.style.format(
-                {"mae": "{:.2f}", "rmse": "{:.2f}", "mape": "{:.1%}", "wape": "{:.1%}"},
+            st.dataframe(pretty_table(product_metrics).style.format(
+                {"MAE": "{:.2f}", "RMSE": "{:.2f}", "MAPE": "{:.1%}", "WAPE": "{:.1%}", "Days": "{:.0f}"},
                 na_rep="—",
             ), use_container_width=True)
     with st.expander("View recommendation and Critic findings", expanded=False):

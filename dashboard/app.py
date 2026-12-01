@@ -179,6 +179,8 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 [data-testid="stVerticalBlockBorderWrapper"]>div{background:#fff;border-color:var(--sp-border)!important;border-radius:15px!important;}
 [data-testid="stDataFrame"]{border:1px solid var(--sp-border);border-radius:11px;overflow:hidden;}
 .stButton button,.stDownloadButton button,[data-testid="stFormSubmitButton"] button{border-radius:9px;font-weight:650;}
+/* Long labels wrap instead of being cut off with an ellipsis (e.g. narrow Copilot panel). */
+.stButton button p{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
 button:is([kind="primary"],[kind="primaryFormSubmit"]){background:var(--sp-blue)!important;border-color:var(--sp-blue)!important;color:#fff!important;box-shadow:0 3px 10px rgba(40,111,240,.25);}
 button:is([kind="primary"],[kind="primaryFormSubmit"]) p{color:#fff!important;font-weight:750;}
 button:is([kind="primary"],[kind="primaryFormSubmit"]):is(:hover,:focus,:active){background:#1d5bd0!important;border-color:#1d5bd0!important;color:#fff!important;}

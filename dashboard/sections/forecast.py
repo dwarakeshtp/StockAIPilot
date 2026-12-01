@@ -7,7 +7,7 @@ import streamlit as st
 
 from dashboard.components.cards import narrative_card, reason_card
 from dashboard.components.charts import backtest_figure, forecast_figure
-from dashboard.components.formatting import pct
+from dashboard.components.formatting import pct, model_label
 from dashboard.components.state import get_future_actuals, get_history, get_product, selected_result
 
 
@@ -69,7 +69,7 @@ if result is None:
 product = get_product(result.item_id)
 fc = result.forecast
 history = get_history(result.item_id)
-model_name = str(fc.model_used).replace("_", " ").title()
+model_name = model_label(fc.model_used)
 revision_note = (
     f"Adjusted after Critic review · {str(fc.revision_applied).replace('_', ' ').title()}"
     if fc.revision_applied
@@ -107,7 +107,7 @@ with chart_right:
 with st.container(border=True):
     control_left,control_right=st.columns([3,2],vertical_alignment="center")
     with control_left:
-        show=st.segmented_control("Compare models",["arima","prophet","ensemble","seasonal_naive"],selection_mode="multi",default=["arima","prophet"],key="forecast_overlay_models")
+        show=st.segmented_control("Compare models",["arima","prophet","ensemble","seasonal_naive"],selection_mode="multi",default=["arima","prophet"],format_func=model_label,key="forecast_overlay_models")
     with control_right:
         show_actuals=st.toggle("Overlay hold-out actuals",value=False,help="Show observed sales after the forecast origin for evaluation only.",key="forecast_show_actuals")
     actuals=get_future_actuals(result.item_id) if show_actuals else None
@@ -126,8 +126,7 @@ with left:
     st.caption(f"Validation setup · ARIMA order {fc.arima_order} · Model agreement {pct(fc.model_agreement_pct)}")
 with right:
     st.markdown('<div class="fc-section-head"><div class="fc-section-title">Model scorecard</div><div class="fc-section-note">Lower error = better fit</div></div>',unsafe_allow_html=True)
-    names={"arima":"ARIMA","prophet":"Prophet","ensemble":"Ensemble","seasonal_naive":"Same as last week"}
-    metrics=(pd.DataFrame([{"Model":("✦ " if m==fc.model_used else "")+names.get(m,m),**v.model_dump()} for m,v in fc.metrics_by_model.items()])
+    metrics=(pd.DataFrame([{"Model":("✦ " if m==fc.model_used else "")+model_label(m),**v.model_dump()} for m,v in fc.metrics_by_model.items()])
              .set_index("Model").rename(columns={"mae":"MAE","rmse":"RMSE","mape":"MAPE","wape":"WAPE","n":"Days"}))
     st.dataframe(metrics.style.format({"MAE":"{:.2f}","RMSE":"{:.2f}","MAPE":"{:.1%}","WAPE":"{:.1%}","Days":"{:.0f}"},na_rep="—").highlight_min(subset=["MAE","RMSE","WAPE"],color="#d9f3e5"),use_container_width=True)
     st.markdown(f'<div class="fc-insight"><strong>Model selection</strong><br>{model_name} is the current forecast model. {revision_note}. The selected model achieved {fc.selected_metrics.mae:,.2f} MAE on the validation folds.</div>',unsafe_allow_html=True)
@@ -156,5 +155,5 @@ with st.expander("How the AI arrived at this forecast", expanded=False):
         st.info(f"Critic revision applied: {hint}", icon=":material/autorenew:")
     if fc.revision_declined:
         st.info(f"The Critic asked for the ensemble, but it backtested worse, so the agent "
-                f"kept {fc.model_used}.", icon=":material/do_not_disturb_on:")
+                f"kept {model_label(fc.model_used)}.", icon=":material/do_not_disturb_on:")
     narrative_card("Forecast narrative", fc.narrative)
