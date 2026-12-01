@@ -153,6 +153,20 @@ def reason_card(title: str, lines: Iterable[Line], *, variant: str = "",
     )
 
 
+def explain_panel(summary: str, steps: Iterable[Line], *, key: str,
+                  technical: Iterable[str] = (), narrative: str = "") -> None:
+    """Business-friendly "how the AI got here": summary, plain steps, optional tech detail."""
+    reason_card("How the AI reached this, step by step", steps,
+                intro=f"**In short:** {summary}", chips=[("Plain-language summary", "ok")])
+    technical = [t for t in technical if str(t).strip()]
+    if (technical or narrative) and st.toggle(
+            "Show technical details", key=key,
+            help="The agent's own notes and AI write-up, with model and statistical terms."):
+        if technical:
+            reason_card("Agent notes (technical)", technical, bullets=True)
+        narrative_card("AI write-up", narrative)
+
+
 def narrative_card(title: str, text: str) -> None:
     """LLM-written narrative, one step per paragraph, in the purple AI style."""
     paragraphs = [p for p in re.split(r"\n+", text or "") if p.strip()]

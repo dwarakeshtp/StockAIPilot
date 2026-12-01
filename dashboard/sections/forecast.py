@@ -5,20 +5,11 @@ from __future__ import annotations
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.cards import narrative_card, reason_card
+from dashboard.components.cards import explain_panel
+from dashboard.components.explain import forecast_story
 from dashboard.components.charts import backtest_figure, forecast_figure
 from dashboard.components.formatting import pct, model_label
 from dashboard.components.state import get_future_actuals, get_history, get_product, selected_result
-
-
-def steps_list(model_name: str, revision_note: str, horizon: int) -> list[tuple[str, str]]:
-    """The four plain-language steps of forecast selection."""
-    return [
-        ("Historical demand", "The forecasting workflow uses the selected product's cleaned sales history as its input."),
-        ("Model backtesting", "Candidate models are compared across rolling validation folds. MAE, RMSE, MAPE and WAPE describe their prediction errors."),
-        ("Model selection", f"{model_name} is the selected model. {revision_note}."),
-        ("Demand prediction", f"The selected model generates {horizon} daily predictions, with lower and upper estimates forming the 80% prediction interval."),
-    ]
 
 
 def _metric_card(label: str, value: str, helper: str, accent: str, icon: str) -> None:
@@ -142,18 +133,6 @@ st.dataframe(daily,hide_index=True,use_container_width=True)
 # Clear, compact explanation of the forecast selection process.
 st.markdown("")
 with st.expander("How the AI arrived at this forecast", expanded=False):
-    reason_card(
-        "Forecast selection, in plain language", steps_list(model_name, revision_note, fc.horizon),
-        intro="The system evaluates candidate forecasting models against held-out historical "
-              "periods, selects the model with the strongest validation performance, then uses "
-              "it to estimate demand for the next forecast horizon.",
-    )
-    if fc.reasoning:
-        reason_card("Additional agent notes", fc.reasoning)
-    if fc.revision_applied:
-        hint = str(fc.revision_applied).replace("_", " ").title()
-        st.info(f"Critic revision applied: {hint}", icon=":material/autorenew:")
-    if fc.revision_declined:
-        st.info(f"The Critic asked for the ensemble, but it backtested worse, so the agent "
-                f"kept {model_label(fc.model_used)}.", icon=":material/do_not_disturb_on:")
-    narrative_card("Forecast narrative", fc.narrative)
+    summary, steps = forecast_story(fc)
+    explain_panel(summary, steps, key=f"fc_tech_{result.item_id}",
+                  technical=fc.reasoning, narrative=fc.narrative)

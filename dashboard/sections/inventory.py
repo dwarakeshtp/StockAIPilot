@@ -8,7 +8,8 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
-from dashboard.components.cards import narrative_card, reason_card
+from dashboard.components.cards import explain_panel
+from dashboard.components.explain import inventory_story
 from dashboard.components.charts import inventory_projection_figure
 from dashboard.components.formatting import verdict_badge
 from dashboard.components.state import (
@@ -200,14 +201,9 @@ with right:
     )
 
 with st.expander("How the Inventory Agent reached this plan", expanded=False):
-    reason_card("Planning basis", [
-        ("Demand basis", f"{inv.mean_daily_demand:.1f} units per day"),
-        ("Lead-time demand", f"{inv.lead_time_demand:,.1f} units"),
-        ("Inventory position", f"{inv.inventory_position:,.1f} units"),
-    ])
-    if inv.reasoning:
-        reason_card("Agent reasoning", inv.reasoning)
-    narrative_card("Inventory narrative", inv.narrative)
+    summary, steps = inventory_story(inv)
+    explain_panel(summary, steps, key=f"inv_tech_{result.item_id}",
+                  technical=inv.reasoning, narrative=inv.narrative)
 
 st.markdown("")
 st.markdown('<div class="ip-title">What-if scenario planner</div>'

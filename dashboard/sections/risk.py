@@ -7,7 +7,8 @@ import html
 import pandas as pd
 import streamlit as st
 
-from dashboard.components.cards import narrative_card, reason_card
+from dashboard.components.cards import explain_panel, reason_card
+from dashboard.components.explain import risk_story
 from dashboard.components.charts import anomaly_figure, components_figure, confidence_gauge
 from dashboard.components.state import get_history, selected_result
 
@@ -101,23 +102,7 @@ with b:
         st.caption("No data-quality issues reported.")
     st.markdown(f'<div class="ra-note">Recent 7-day demand is <b>{risk.recent_to_baseline_ratio:.2f}×</b> the prior 28-day baseline. Relative forecast interval width: <b>{risk.relative_interval_width:.2f}</b>.</div>',unsafe_allow_html=True)
 
-# Replace opaque raw bullet dump with a short, human-readable explanation.
 with st.expander("How the Risk Agent reached this assessment", expanded=False):
-    reason_steps = [
-        ("Forecast reliability", f"Confidence score: {risk.confidence_score:.0f}/100. This summarizes the confidence signals recorded by the workflow."),
-        ("Demand pattern", f"Recent 7-day demand is {risk.recent_to_baseline_ratio:.2f}× the prior 28-day baseline."),
-        ("Unusual activity", f"{risk.recent_anomaly_count} anomalies were counted in the recent 14-day window. Demand spike: {'detected' if risk.spike_detected else 'not detected'}; demand drop: {'detected' if risk.drop_detected else 'not detected'}."),
-        ("Forecast uncertainty", f"Relative interval width is {risk.relative_interval_width:.2f}; the inventory uncertainty multiplier is ×{risk.uncertainty_multiplier:.2f}."),
-        ("Data checks", f"Data-quality score: {result.data_quality.score:.0%}; {len(result.data_quality.issues)} issue(s) reported."),
-        ("Final assessment", f"The Risk Agent assigned {risk.risk_level.value.lower()} risk based on the recorded signals."),
-    ]
-    reason_card(
-        "Risk assessment, in plain language", reason_steps,
-        intro="The Risk Agent checks how reliable the forecast appears, how wide its uncertainty "
-              "range is, whether demand has changed unusually, and whether the underlying data "
-              "has quality issues. These signals set the risk level and the uncertainty "
-              "adjustment used by inventory planning.",
-    )
-    if risk.reasoning:
-        reason_card("Additional agent notes", risk.reasoning, bullets=True)
-    narrative_card("Risk narrative", risk.narrative)
+    summary, steps = risk_story(risk, result.data_quality)
+    explain_panel(summary, steps, key=f"risk_tech_{result.item_id}",
+                  technical=risk.reasoning, narrative=risk.narrative)
