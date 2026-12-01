@@ -1,160 +1,86 @@
-# StockPilot AI - HTTP API
+# API
 
-The FastAPI backend (`src/api/`) exposes the SQLite data layer, the four agents and the
-human-approval workflow. The Streamlit dashboard is a client of this API and never reads
-the database itself.
+The FastAPI backend is the only way into the data and agents; the dashboard uses it too.
 
 ```bash
-python scripts/init_db.py              # optional - the API also initialises an empty DB on start
-uvicorn src.api.main:app --port 8000   # interactive docs: http://localhost:8000/docs
+uvicorn src.api.main:app --port 8000   # interactive docs: http://127.0.0.1:8000/docs
 ```
 
-* Base URL: `http://localhost:8000`. The dashboard reads `STOCKPILOT_API_URL`, falling back to
-  `api.base_url` in `config/settings.yaml`.
-* All bodies are JSON. Dates are ISO `YYYY-MM-DD` strings and missing values are `null`.
-* Agent payloads reuse the pydantic models in `src/agents/schemas.py`. `PipelineResult`
-  carries `forecast`, `risk`, `inventory`, `critic` and `trace`.
-* Agent runs are serialised: one pipeline run at a time. Batches go through background
-  jobs; poll the job until it finishes.
+All requests and responses are JSON. Full schemas are in the interactive docs.
+
+> Use `127.0.0.1` rather than `localhost`: on Windows, `localhost` tries IPv6 first and
+> each new connection to the API can stall for about 2 seconds.
+
+## Endpoints
+
+| Area | Method and path | What it does |
+|---|---|---|
+| System | `GET /health` | Is the API up and the database loaded? |
+| | `GET /system/info` | Data source, products, history window, LLM in use |
+| | `GET /system/config` | Effective settings (API keys masked) |
+| | `GET /system/graph` | Agent workflow as a Mermaid diagram |
+| Products | `GET /items?search=milk` | Search products by code or name (or `item_ids=...` for specific codes) |
+| | `GET /items/{item_id}` | Product details and latest run |
+| | `GET /items/{item_id}/history` | Cleaned daily sales |
+| | `GET /items/{item_id}/sales` | Raw daily sales with price and calendar |
+| | `GET /items/{item_id}/actuals` | Real sales after the forecast date (evaluation only) |
+| | `GET /calendar/future` | Events and SNAP days in the forecast week |
+| | `GET /sales/daily-total?item_ids=...&days=30` | Units sold per day, summed over products (Home demand chart) |
+| | `GET`/`PUT /items/{item_id}/inventory` | Read or update stock position (an update marks it as real, not simulated) |
+| Agents | `POST /runs` | Run all four agents for one product |
+| | `GET /runs` | List of stored runs |
+| | `GET /runs/latest?item_ids=...` | Latest result per product |
+| | `GET /runs/{run_id}` | One run with every agent output |
+| | `GET /runs/{run_id}/trace` | Step-by-step agent trace |
+| | `POST /runs/{run_id}/what-if` | Re-plan with new assumptions (lead time, service level, demand, on-hand stock) |
+| | `POST /forecasts/{item_id}` | Forecast and risk only, nothing stored |
+| Jobs | `POST /jobs` | Run many products in the background (returns 202 and a job id) |
+| | `GET /jobs` | Recent jobs |
+| | `GET /jobs/{job_id}` | Job progress |
+| Decisions | `GET /recommendations` | Latest recommendation per product with its decision status |
+| | `POST /decisions` | Approve, modify or reject a run (one decision per run) |
+| | `GET /decisions` | Decision history |
+| | `GET /decisions/latest` | Most recent decision per product |
+| | `GET /purchase-orders/draft` | Purchase-order CSV from approved and modified decisions |
+| Copilot | `POST /copilot/ask` | Answer a planner question with one grounded tool call |
+| Evaluation | `GET /evaluation/summary` | Latest evaluation results (after `run_evaluation.py`) |
+| | `GET /evaluation/tables/{name}` | One evaluation table (`holdout_by_model`, `inventory_simulation`, `scenario_evaluation`) |
+| | `GET /evaluation/holdout` | Hold-out accuracy of the latest stored runs |
+
+## Examples
+
+```bash
+# Run the demo products in the background, then fetch recommendations
+curl -s -X POST 127.0.0.1:8000/jobs -H 'content-type: application/json' -d '{"all_demo": true}'
+curl -s 127.0.0.1:8000/recommendations
+
+# What if the supplier needs 10 days?
+curl -s -X POST 127.0.0.1:8000/runs/$RUN_ID/what-if -H 'content-type: application/json' \
+  -d '{"overrides": {"lead_time_days": 10, "service_level": 0.98}}'
+
+# Record a decision
+curl -s -X POST 127.0.0.1:8000/decisions -H 'content-type: application/json' \
+  -d '{"run_id": "'$RUN_ID'", "decision": "MODIFIED", "final_qty": 288, "reason": "Case discount"}'
+
+# Ask the copilot
+curl -s -X POST 127.0.0.1:8000/copilot/ask -H 'content-type: application/json' \
+  -d '{"question": "What if demand rises 20%?", "item_id": "FOODS_3_090"}'
+```
+
+## Decision rules
+
+* **APPROVED** keeps the recommended quantity.
+* **MODIFIED** needs a different quantity and a reason.
+* **REJECTED** sets the quantity to 0 and needs a reason.
+* One decision per run. To decide again, re-run the product; the older decision then no
+  longer counts toward the purchase order.
 
 ## Errors
 
-| Status | When | Body |
-|---|---|---|
-| 404 | Unknown item, run or job | `{"detail": "Unknown item: FOODS_9_999"}` |
-| 422 | Invalid what-if override, invalid inventory field, malformed request | `{"detail": "Unsupported overrides: ['foo']. Supported: [...]"}` |
-| 400 | Decision breaks an approval rule | `{"detail": "Please give a reason (at least 3 characters) when the decision is MODIFIED."}` |
-| 503 | Database empty or backend still starting | `{"detail": "Database ... is empty. Run python scripts/init_db.py."}` |
-
-## System
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/health` | Liveness, plus `database: ready / empty` and the loader source |
-| GET | `/system/info` | Data source, store/category, row counts, history window, forecast origin, horizon, LLM chain |
-| GET | `/system/graph` | Mermaid source of the compiled LangGraph pipeline |
-
-```bash
-curl -s localhost:8000/health
-# {"status":"ok","database":"ready","source":"m5_raw"}
-curl -s localhost:8000/system/info
-# {"data_source":"sqlite:m5_raw","items":1437,"demo_items":["FOODS_3_064",...],
-#  "history_start":"2014-05-24","history_end":"2016-05-22","horizon_days":7,
-#  "counts":{"daily_sales":2789217,"prices":5570,...},"llm":"openrouter -> template"}
-```
-
-## Data
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/items?search=&department=&demo_only=&limit=50&offset=0` | Page through the item master; demo items first. `search` matches the item code or product name |
-| GET | `/items/{item_id}` | Item metadata, inventory position, sales stats and latest run id |
-| GET | `/items/{item_id}/sales` | Raw daily rows the pipeline consumes (units, price, events, SNAP); last 730 days |
-| GET | `/items/{item_id}/history` | Cleaned history with `is_imputed` / `is_suspected_stockout` flags and the training target `y` |
-| GET | `/items/{item_id}/actuals` | Hold-out sales after the forecast origin (evaluation only) |
-| GET | `/calendar/future` | Calendar of the next 28 days (events, SNAP) |
-
-```bash
-curl -s "localhost:8000/items?search=milk"
-curl -s "localhost:8000/items?search=FOODS_3_0&limit=5&offset=5"
-curl -s localhost:8000/items/FOODS_3_090/history | jq '.rows[-1]'
-```
-
-## Inventory
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/items/{item_id}/inventory` | On hand, on order, lead time, MOQ, pack size, unit cost, `is_simulated`, `updated_at` |
-| PUT | `/items/{item_id}/inventory` | Partial update, like a stock feed or a manual count. Sets `is_simulated=false` |
-
-```bash
-curl -s -X PUT localhost:8000/items/FOODS_3_090/inventory \
-  -H 'content-type: application/json' -d '{"on_hand": 120, "on_order": 0}'
-```
-
-Editable fields: `on_hand`, `on_order`, `on_order_eta_days`, `lead_time_days`,
-`lead_time_std`, `moq`, `pack_size`, `unit_cost`, `holding_cost_rate`. The next pipeline run
-uses the new position.
-
-## Forecasting
-
-| Method | Path | Description |
-|---|---|---|
-| POST | `/forecasts/{item_id}` | Data pipeline plus the Forecast and Risk agents only (no planning, nothing stored) |
-
-```bash
-curl -s -X POST localhost:8000/forecasts/FOODS_3_090 | jq '{model: .forecast.model_used,
-  total: .forecast.forecast | map(.yhat) | add, risk: .risk.risk_level}'
-```
-
-## Agent workflows
-
-| Method | Path | Description |
-|---|---|---|
-| POST | `/runs` | Run all four agents for one item synchronously. Body: `{"item_id": "...", "overrides": {}}`. Returns `PipelineResult` |
-| GET | `/runs?item_id=&kind=&limit=50` | Run log (summary columns), newest first. `kind` is `pipeline` or `whatif` |
-| GET | `/runs/latest?item_ids=..&kind=pipeline` | Latest run per item (full `PipelineResult`s) |
-| GET | `/runs/{run_id}` | One stored run |
-| GET | `/runs/{run_id}/trace` | Step-by-step agent trace (`AgentTraceEntry` list) |
-| POST | `/runs/{run_id}/what-if` | Re-plan inventory and re-run the Critic with overrides, reusing the run's forecast and risk |
-
-What-if overrides: `lead_time_days`, `lead_time_std`, `on_hand`, `service_level`,
-`demand_multiplier`.
-
-```bash
-curl -s -X POST localhost:8000/runs -H 'content-type: application/json' \
-  -d '{"item_id": "FOODS_3_519"}' | jq '.critic.recommendation'
-RUN=$(curl -s "localhost:8000/runs/latest?item_ids=FOODS_3_519" | jq -r '.[0].run_id')
-curl -s -X POST localhost:8000/runs/$RUN/what-if -H 'content-type: application/json' \
-  -d '{"overrides": {"lead_time_days": 10, "service_level": 0.98, "demand_multiplier": 1.3}}' \
-  | jq '{action: .inventory.action, qty: .inventory.reorder_qty, verdict: .critic.verdict}'
-```
-
-## Background jobs
-
-| Method | Path | Description |
-|---|---|---|
-| POST | `/jobs` | Queue pipeline runs. Body: `{"item_ids": [...]}` or `{"all_demo": true}`. Returns **202** with the job |
-| GET | `/jobs` | Recent jobs |
-| GET | `/jobs/{job_id}` | Status (`queued`, `running`, `succeeded`, `partial`, `failed`), `done/total`, `progress`, `run_ids`, `errors` |
-
-```bash
-JOB=$(curl -s -X POST localhost:8000/jobs -H 'content-type: application/json' \
-  -d '{"all_demo": true}' | jq -r .job_id)
-watch -n1 "curl -s localhost:8000/jobs/$JOB | jq '{status, done, total}'"
-```
-
-A failing item does not stop the batch. The job ends `partial` and the error is listed.
-
-## Recommendations and decisions
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/recommendations?item_ids=..` | Overview rows: latest action, quantity, order value, risk, verdict and decision status per item |
-| GET | `/purchase-orders/draft?format=csv` | Purchase-order lines from the latest approved or modified decisions (`format=json` also available) |
-| POST | `/decisions` | Record a decision on a stored run. Returns **201** |
-| GET | `/decisions?item_id=` | Decision log, oldest first |
-| GET | `/decisions/latest` | Most recent decision per item |
-
-Decision rules (enforced server-side, 400 otherwise):
-
-* `APPROVED`: keeps the recommended quantity. The reason is optional; it defaults to
-  "Approved as recommended".
-* `MODIFIED`: `final_qty` must differ from the recommendation, and a reason of at least 3
-  characters is required.
-* `REJECTED`: final quantity 0, and a reason is required.
-
-```bash
-curl -s -X POST localhost:8000/decisions -H 'content-type: application/json' \
-  -d "{\"run_id\": \"$RUN\", \"decision\": \"MODIFIED\", \"final_qty\": 288,
-       \"reason\": \"Supplier offers a case discount\", \"reviewer\": \"dana\"}"
-curl -s localhost:8000/purchase-orders/draft -o po_draft.csv
-```
-
-## Evaluation
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/evaluation/summary` | Output of `scripts/run_evaluation.py` (404 until it has run) |
-| GET | `/evaluation/tables/{name}` | `holdout_by_model`, `inventory_simulation` or `scenario_evaluation` as records |
-| GET | `/evaluation/holdout?item_ids=..` | Live hold-out accuracy of the latest stored runs against `sales_holdout` |
+| Code | Meaning |
+|---|---|
+| 400 | Decision breaks a rule (the message says which) |
+| 404 | Unknown product, run or job |
+| 409 | This run already has a decision |
+| 422 | Invalid request (e.g. unknown what-if setting) |
+| 503 | Database not loaded yet |

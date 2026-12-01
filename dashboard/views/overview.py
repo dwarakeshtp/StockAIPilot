@@ -1,14 +1,22 @@
 """StockPilot Home dashboard with an accessible, colour-coded Recommended Actions table."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 import html
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from dashboard.components.api_client import ApiError
-from dashboard.components.state import api, get_history, get_product, results
+from dashboard.components.copilot import render_copilot
+from dashboard.components.state import (
+    api,
+    get_daily_sales_total,
+    get_product,
+    results,
+    selected_item,
+)
+from src.utils.clock import fmt_ist, now_ist
 
 BLUE, PURPLE, GREEN = "#2874F0", "#9559E8", "#18A96B"
 AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E5EAF2"
@@ -45,47 +53,76 @@ st.markdown("""
 .sp-section-sub { color:#52647b; font-size:.77rem; margin-top:.14rem; }
 .sp-kpi-card {
   box-sizing:border-box; width:100%; min-height:112px; height:100%;
-  display:flex; align-items:center; gap:13px; padding:17px 16px;
-  background:#fff !important; border:1px solid #e1e8f0; border-radius:15px;
-  box-shadow:0 3px 12px rgba(18,40,75,.045);
+  display:flex; align-items:center; gap:13px; padding:15px 16px;
+  background:#fff !important; border:1px solid #e2e8f0; border-top:3px solid var(--c);
+  border-radius:14px; box-shadow:0 4px 14px rgba(18,40,75,.045);
+  margin-bottom:22px;
 }
 .sp-kpi-icon {
-  width:44px; height:44px; border-radius:12px; display:flex;
-  align-items:center; justify-content:center; flex:0 0 44px;
-  font-size:1.25rem; font-weight:850;
+  width:44px; height:44px; border-radius:12px; display:flex; background:var(--soft);
+  align-items:center; justify-content:center; flex:0 0 44px; font-size:1.25rem;
 }
-.sp-kpi-label { color:#465a74; font-size:.75rem; font-weight:750; }
+.sp-kpi-label { color:#64748b; font-size:.66rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
 .sp-kpi-value { color:#111c31; font-size:1.48rem; font-weight:900; line-height:1.22; margin-top:2px; }
-.sp-kpi-foot { color:#087a4b; font-size:.70rem; font-weight:650; margin-top:3px; }
+.sp-kpi-foot { color:#7a8aa0; font-size:.69rem; font-weight:650; margin-top:2px; }
 .sp-step-card {
-  box-sizing:border-box; width:100%; min-height:104px; height:100%;
-  padding:10px; background:#fff !important; border:1px solid #e1e8f0;
-  border-radius:15px; box-shadow:0 3px 12px rgba(18,40,75,.035);
+  position:relative; box-sizing:border-box; width:100%; height:100%;
+  display:flex; align-items:center; gap:11px; padding:10px 14px; margin:14px 0 22px;
+  background:#fff !important; border:1px solid #e2e8f0; border-left:3px solid var(--c);
+  border-radius:12px; box-shadow:0 2px 8px rgba(18,40,75,.03);
 }
-.sp-step-inner {
-  display:flex; align-items:center; gap:13px; min-height:82px;
-  padding:12px 14px; border-radius:12px;
+.sp-step-badge {
+  margin-left:auto; padding:2px 8px; border-radius:999px;
+  background:var(--soft); color:var(--c); font-size:.6rem; font-weight:900;
 }
 .sp-step-icon {
-  width:44px; height:44px; border-radius:12px; background:#fff;
-  display:flex; align-items:center; justify-content:center;
-  font-size:1.25rem; font-weight:850; flex:0 0 44px;
+  width:34px; height:34px; border-radius:10px; background:var(--soft);
+  display:flex; align-items:center; justify-content:center; font-size:1.05rem; flex:0 0 34px;
 }
-.sp-step-title { color:#142238; font-size:.88rem; font-weight:850; }
-.sp-step-sub { color:#40536d; font-size:.74rem; margin-top:4px; }
+.sp-step-title { color:#142238; font-size:.82rem; font-weight:850; }
+/* Whole card is clickable: an invisible page link covers it (in-app navigation). */
+[class*="st-key-sp_step_"] { position:relative; }
+[class*="st-key-sp_step_"] .sp-step-card { transition:box-shadow .15s, transform .15s; }
+[class*="st-key-sp_step_"]:hover .sp-step-card {
+  transform:translateY(-1px); box-shadow:0 6px 16px rgba(18,40,75,.09); border-color:var(--c);
+}
+.sp-step-go { color:var(--c); font-weight:900; font-size:.9rem; margin-left:6px;
+  opacity:.35; transition:opacity .15s, transform .15s; }
+[class*="st-key-sp_step_"]:hover .sp-step-go { opacity:1; transform:translateX(2px); }
+[class*="st-key-sp_step_"] [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) {
+  position:absolute !important; inset:14px 0 6px 0; z-index:5; margin:0; width:auto !important;
+}
+[class*="st-key-sp_step_"] [data-testid="stPageLink"],
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] > div,
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] a {
+  width:100%; height:100%; max-width:none;
+}
+[class*="st-key-sp_step_"] [data-testid="stPageLink"] a {
+  display:block; opacity:0; cursor:pointer;
+}
+.sp-step-sub { color:#64748b; font-size:.71rem; margin-top:1px; }
 .sp-assistant-note {
   background:#f1efff; border:1px solid #ded6ff; border-radius:11px;
   color:#29345d; font-size:.77rem; line-height:1.5;
   padding:.72rem .78rem; margin:.45rem 0 .65rem;
 }
-.sp-status-row { display:flex; gap:.55rem; align-items:flex-start; margin:.7rem 0; }
-.sp-status-check {
-  width:22px; height:22px; border-radius:50%; background:#d9f5e7;
-  color:#087a4b; display:flex; align-items:center; justify-content:center;
-  font-weight:900; flex-shrink:0;
+.sp-wf { margin:.55rem 0 .35rem; }
+.sp-wf-row { position:relative; display:flex; gap:.6rem; align-items:center; padding:6px 0; }
+.sp-wf-row:not(:last-child)::after {
+  content:""; position:absolute; left:13px; top:32px; height:calc(100% - 20px);
+  width:2px; background:#e3eaf4;
 }
-.sp-status-name { color:#142238; font-size:.77rem; font-weight:750; }
-.sp-status-state { color:#087a4b; font-size:.70rem; font-weight:650; }
+.sp-wf-dot {
+  width:28px; height:28px; min-width:28px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; background:var(--soft); color:var(--c);
+  border:2px solid var(--c); font-size:.85rem; z-index:1;
+}
+.sp-wf-name { color:#142238; font-size:.77rem; font-weight:800; }
+.sp-wf-meta { color:#7a8aa0; font-size:.66rem; font-weight:650; margin-top:1px; }
+.sp-wf-pill {
+  margin-left:auto; padding:2px 8px; border-radius:999px; font-size:.6rem; font-weight:850;
+  background:var(--sbg); color:var(--s); white-space:nowrap;
+}
 div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
   background:#fff; border:1px solid #cbd5e1; min-height:42px; border-radius:10px;
 }
@@ -162,8 +199,8 @@ def _percent(value: float | None) -> str:
 
 def _kpi(label: str, value: str, foot: str, symbol: str, fg: str, bg: str) -> None:
     st.markdown(
-        f'<div class="sp-kpi-card"><div class="sp-kpi-icon" '
-        f'style="color:{fg};background:{bg}">{symbol}</div><div>'
+        f'<div class="sp-kpi-card" style="--c:{fg};--soft:{bg}">'
+        f'<div class="sp-kpi-icon">{symbol}</div><div>'
         f'<div class="sp-kpi-label">{label}</div>'
         f'<div class="sp-kpi-value">{value}</div>'
         f'<div class="sp-kpi-foot">{foot}</div></div></div>',
@@ -172,24 +209,26 @@ def _kpi(label: str, value: str, foot: str, symbol: str, fg: str, bg: str) -> No
 
 
 def _demand_figure(run_map: dict, days: int) -> go.Figure | None:
+    # One aggregated call for the last `days` of history (ending at the forecast origin,
+    # not today's date) instead of downloading every item's full history.
     actual_by_date: dict[pd.Timestamp, float] = {}
     forecast_by_date: dict[pd.Timestamp, float] = {}
-    cutoff = pd.Timestamp(datetime.now().date() - timedelta(days=days - 1))
-    for item_id, run in run_map.items():
-        try:
-            history = get_history(item_id)
-            if not history.empty and {"date", "units"}.issubset(history.columns):
-                history = history.copy()
-                history["date"] = pd.to_datetime(history["date"]).dt.normalize()
-                history = history[history["date"] >= cutoff]
-                for row in history.itertuples(index=False):
-                    if pd.notna(row.units):
-                        day = pd.Timestamp(row.date)
-                        actual_by_date[day] = actual_by_date.get(day, 0.0) + float(row.units)
-        except (ApiError, KeyError, ValueError, TypeError):
-            pass
+    try:
+        totals = get_daily_sales_total(tuple(sorted(run_map)), days)
+        actual_by_date = {pd.Timestamp(d): float(u) for d, u in zip(
+            totals["date"], totals["units"], strict=True)}
+    except ApiError:
+        pass
+    # Only plot forecasts that start right after the shown history. Runs stored before a
+    # data reload (e.g. a changed date_shift_weeks) keep their old dates and would
+    # otherwise stretch the x-axis across years.
+    last_actual = max(actual_by_date) if actual_by_date else None
+    for run in run_map.values():
         for point in run.forecast.forecast:
             day = pd.Timestamp(point.date).normalize()
+            if last_actual is not None and not (
+                    last_actual < day <= last_actual + pd.Timedelta(days=60)):
+                continue
             forecast_by_date[day] = forecast_by_date.get(day, 0.0) + float(point.yhat)
     if not actual_by_date and not forecast_by_date:
         return None
@@ -261,24 +300,30 @@ def _status_panel(run_map: dict) -> None:
     if latest is None:
         st.info("No workflow has run yet. Use Run item or Run all in the sidebar.")
         return
-    nodes = {str(entry.node).lower() for entry in latest.trace}
-    for label, key in [
-        ("Demand Forecasting", "forecast"),
-        ("Risk Analysis", "risk"),
-        ("Inventory Planning", "inventory"),
-        ("Recommendations Ready", "critic"),
+    by_node = {str(entry.node).lower(): entry for entry in latest.trace}
+    rows = ""
+    for label, key, icon, color, soft in [
+        ("Demand Forecasting", "forecast", "📈", "#2874f0", "#eaf1ff"),
+        ("Risk Analysis", "risk", "🛡️", "#8b5cf6", "#f2edff"),
+        ("Inventory Planning", "inventory", "📦", "#0b9b78", "#e6f7f2"),
+        ("Recommendations Ready", "critic", "🧐", "#d97706", "#fff4e5"),
     ]:
-        complete = any(key in node for node in nodes)
-        state = "Completed" if complete else "Not recorded"
-        color = "#087a4b" if complete else "#946200"
-        st.markdown(
-            f'<div class="sp-status-row"><div class="sp-status-check">'
-            f'{"✓" if complete else "·"}</div><div>'
-            f'<div class="sp-status-name">{label}</div>'
-            f'<div class="sp-status-state" style="color:{color}">{state}</div>'
-            f'</div></div>', unsafe_allow_html=True,
+        entry = by_node.get(key)
+        if entry is not None and entry.status == "success":
+            pill, s, sbg = "Completed", "#0b8a55", "#e6f7f0"
+        elif entry is not None:
+            pill, s, sbg = "Failed", "#c2343e", "#fdecec"
+        else:
+            pill, s, sbg = "Not recorded", "#946200", "#fff4e5"
+        meta = f"{entry.duration_ms / 1000:.2f} s" if entry is not None else "—"
+        rows += (
+            f'<div class="sp-wf-row" style="--c:{color};--soft:{soft};--s:{s};--sbg:{sbg}">'
+            f'<div class="sp-wf-dot">{icon}</div><div><div class="sp-wf-name">{label}</div>'
+            f'<div class="sp-wf-meta">{meta}</div></div>'
+            f'<span class="sp-wf-pill">{pill}</span></div>'
         )
-    st.caption(f"Latest run · {latest.created_at:%d %b %Y, %I:%M %p}")
+    st.markdown(f'<div class="sp-wf">{rows}</div>', unsafe_allow_html=True)
+    st.caption(f"Latest run · {fmt_ist(latest.created_at, '%d %b %Y, %I:%M %p')}")
 
 
 def _badge(text: str, css_class: str) -> str:
@@ -373,7 +418,7 @@ def _recommended_actions_table(recommendations: list[dict]) -> None:
     )
 
 
-now = datetime.now().astimezone()
+now = now_ist()
 greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 17 else "Good evening"
 head_col, filter_col = st.columns([4, 1.15], vertical_alignment="center")
 with head_col:
@@ -390,20 +435,27 @@ with filter_col:
 period_days = {"Last 7 Days": 7, "Last 30 Days": 30, "Last 90 Days": 90}[selected_period]
 
 steps = [
-    ("1. Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "▶"),
-    ("2. AI Settings", "Review model and agent configuration", "#E6F7EF", "#159B62", "✣"),
-    ("3. Monitor & Insights", "Track performance and take action", "#FFF2E7", "#A45E08", "▥"),
+    ("Orchestrate", "Run end-to-end inventory workflow", "#EAF1FF", "#286FF0", "🎛️",
+     "views/orchestrate.py"),
+    ("Insights", "Track performance and take action", "#FFF2E7", "#C26A0A", "📊",
+     "views/metrics.py"),
+    ("AI Settings", "Review model and agent configuration", "#E6F7EF", "#0B8A55", "⚙️",
+     "views/settings.py"),
 ]
-step_columns = st.columns(3, gap="small")
-for col, (title, subtitle, bg, fg, symbol) in zip(step_columns, steps):
-    with col:
+step_columns = st.columns(3, gap="medium")
+for number, (col, (title, subtitle, bg, fg, symbol, page)) in enumerate(
+        zip(step_columns, steps, strict=True), 1):
+    with col, st.container(key=f"sp_step_{number}"):
         st.markdown(
-            f'<div class="sp-step-card"><div class="sp-step-inner" style="background:{bg}">'
-            f'<div class="sp-step-icon" style="color:{fg}">{symbol}</div><div>'
+            f'<div class="sp-step-card" style="--c:{fg};--soft:{bg}">'
+            f'<div class="sp-step-icon">{symbol}</div><div>'
             f'<div class="sp-step-title">{title}</div>'
-            f'<div class="sp-step-sub">{subtitle}</div></div></div></div>',
+            f'<div class="sp-step-sub">{subtitle}</div></div>'
+            f'<span class="sp-step-badge">0{number}</span>'
+            f'<span class="sp-step-go">→</span></div>',
             unsafe_allow_html=True,
         )
+        st.page_link(page, label=f"Open {title}")
 
 try:
     recommendations = api().recommendations()
@@ -437,41 +489,39 @@ except (ApiError, TypeError, ValueError, KeyError):
     portfolio_wape = None
 
 
-kpi_columns = st.columns(4, gap="small")
+kpi_columns = st.columns(4, gap="medium")
 kpi_items = [
-    ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "⬡", BLUE, "#EAF1FF"),
-    ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "△", RED, "#FFECEF"),
-    ("Forecast Accuracy", _percent(accuracy),"1 − portfolio WAPE · holdout", "◎", PURPLE, "#F4EDFF"),
-    ("Inventory Value", _money(order_value), "Proposed order value · simulated", "▤", "#A45E08", "#FFF3E4"),
+    ("Products Monitored", f"{products_monitored:,}", f"{len(run_values)} latest agent runs", "📦", BLUE, "#EAF1FF"),
+    ("Replenishment Alerts", f"{alerts:,}", "High-risk products", "🚨", RED, "#FFECEF"),
+    ("Forecast Accuracy", _percent(accuracy), "1 − portfolio WAPE · holdout", "🎯", PURPLE, "#F4EDFF"),
+    ("Proposed Order Value", _money(order_value), "Sum over latest recommendations · simulated", "💵", "#C26A0A", "#FFF3E4"),
 ]
-for col, item in zip(kpi_columns, kpi_items):
+for col, item in zip(kpi_columns, kpi_items, strict=False):
     with col:
         _kpi(*item)
 
 main_col, rail_col = st.columns([3.15, 1], gap="small")
 with main_col:
     demand_col, health_col = st.columns([1.5, 1], gap="small")
-    with demand_col:
-        with st.container(key="sp_demand_panel"):
-            st.markdown('<div class="sp-section-title">Demand Outlook</div>', unsafe_allow_html=True)
-            st.markdown(
-                f'<div class="sp-section-sub">Actual demand: {selected_period.lower()} · available forecast horizon</div>',
-                unsafe_allow_html=True,
-            )
-            demand_fig = _demand_figure(run_map, period_days)
-            if demand_fig is not None:
-                st.plotly_chart(demand_fig, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("No demand history or forecast is available yet. Run the workflow to populate this chart.")
-    with health_col:
-        with st.container(key="sp_health_panel"):
-            st.markdown('<div class="sp-section-title">Inventory Health</div>', unsafe_allow_html=True)
-            st.markdown('<div class="sp-section-sub">Risk distribution across monitored products</div>', unsafe_allow_html=True)
-            health_fig = _health_figure(recommendations)
-            if health_fig is not None:
-                st.plotly_chart(health_fig, use_container_width=True, config={"displayModeBar": False})
-            else:
-                st.info("Risk distribution will appear when recommendations are available.")
+    with demand_col, st.container(key="sp_demand_panel"):
+        st.markdown('<div class="sp-section-title">Demand Outlook</div>', unsafe_allow_html=True)
+        st.markdown(
+            f'<div class="sp-section-sub">Actual demand: {selected_period.lower()} · available forecast horizon</div>',
+            unsafe_allow_html=True,
+        )
+        demand_fig = _demand_figure(run_map, period_days)
+        if demand_fig is not None:
+            st.plotly_chart(demand_fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("No demand history or forecast is available yet. Run the workflow to populate this chart.")
+    with health_col, st.container(key="sp_health_panel"):
+        st.markdown('<div class="sp-section-title">Inventory Health</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sp-section-sub">Risk distribution across monitored products</div>', unsafe_allow_html=True)
+        health_fig = _health_figure(recommendations)
+        if health_fig is not None:
+            st.plotly_chart(health_fig, use_container_width=True, config={"displayModeBar": False})
+        else:
+            st.info("Risk distribution will appear when recommendations are available.")
 
     with st.container(key="sp_recommendations_panel"):
         st.markdown('<div class="sp-section-title">Recommended Actions</div>', unsafe_allow_html=True)
@@ -485,14 +535,11 @@ with main_col:
 
 with rail_col:
     with st.container(key="sp_assistant_panel"):
-        st.markdown('<div class="sp-section-title">✦ AI Assistant</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="sp-assistant-note">Explore demand, inventory, and replenishment insights through the live analysis pages.</div>',
-            unsafe_allow_html=True,
-        )
-        st.page_link("views/inventory.py", label="Products needing replenishment", icon=":material/search:")
-        st.page_link("views/forecast.py", label="Demand forecast", icon=":material/trending_up:")
-        st.page_link("views/risk.py", label="Inventory risks", icon=":material/assignment_late:")
+        st.markdown('<div class="sp-section-title">✦ Planner Copilot</div>',
+                    unsafe_allow_html=True)
+        render_copilot(selected_item(), key="home_copilot", compact=True)
+        st.page_link("views/analysis.py", label="Open item analysis",
+                     icon=":material/trending_up:")
 
     with st.container(key="sp_status_panel"):
         st.markdown('<div class="sp-section-title">Workflow Status</div>', unsafe_allow_html=True)

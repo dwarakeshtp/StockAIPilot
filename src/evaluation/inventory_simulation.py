@@ -11,6 +11,9 @@ deterministic lead time. Unmet demand is lost (no backorders).
 * **Naive policy** - spreadsheet-style rule fixed at the start of the window:
   reorder ``naive_cover_days`` of average sales when the inventory position drops
   below ``naive_trigger_days`` of average sales (no forecast, no safety stock).
+
+:func:`policy_cost` turns the KPIs into one money figure (holding + ordering +
+lost-sales cost) so policies that trade stockouts for more orders can be compared.
 """
 
 from __future__ import annotations
@@ -189,8 +192,65 @@ def compare_policies(
     return {"agentic": agentic, "naive": naive}
 
 
-def aggregate(results: list[dict[str, SimulationResult]]) -> dict[str, dict[str, float]]:
-    """Sum / average KPIs across items for each policy."""
+def causal_fit_predict(
+    raw_sales: pd.DataFrame,
+    fit_predict: Callable[[pd.DataFrame, pd.DataFrame], np.ndarray],
+) -> Callable[[pd.DataFrame, pd.DataFrame], np.ndarray]:
+    """Wrap ``fit_predict`` so each refit sees only what was known at that moment.
+
+    For a review block starting on day *t*, the raw sales before *t* are cleaned
+    again (so stockout masking cannot use later days), features are rebuilt, and
+    the forecast frame carries the last known price forward instead of using the
+    block's real prices. Calendar events and SNAP days are known in advance.
+    """
+    raw = raw_sales.assign(date=pd.to_datetime(raw_sales["date"]))
+
+    def run(_train: pd.DataFrame, future: pd.DataFrame) -> np.ndarray:
+        from src.data.cleaning import clean_item_sales
+        from src.data.features import build_features, build_future_frame
+
+        history, _ = clean_item_sales(raw[raw["date"] < future["date"].min()])
+        feats = build_features(history)
+        calendar = future[["date", "event_name", "event_type", "snap"]]
+        return fit_predict(feats, build_future_frame(feats, calendar, len(future)))
+
+    return run
+
+
+COST_KEYS = ("holding_cost", "ordering_cost", "lost_sales_cost", "total_cost")
+
+
+def policy_cost(
+    result: SimulationResult,
+    unit_cost: float,
+    holding_cost_rate: float,
+    ordering_cost: float,
+    lost_sales_penalty: float = 1.0,
+) -> dict[str, float]:
+    """Total cost of one simulated policy over its window.
+
+    * holding = average inventory x unit cost x annual holding rate x days / 365
+    * ordering = number of orders x fixed cost per order
+    * lost sales = lost units x unit cost x ``lost_sales_penalty`` (an assumption:
+      1.0 values a lost sale at its purchase cost; raise it to reflect lost margin
+      and goodwill)
+    """
+    holding = result.avg_inventory * unit_cost * holding_cost_rate * result.days / 365
+    ordering = result.n_orders * ordering_cost
+    lost = result.lost_units * unit_cost * lost_sales_penalty
+    return {
+        "holding_cost": round(holding, 2),
+        "ordering_cost": round(ordering, 2),
+        "lost_sales_cost": round(lost, 2),
+        "total_cost": round(holding + ordering + lost, 2),
+    }
+
+
+def aggregate(
+    results: list[dict[str, SimulationResult]],
+    costs: list[dict[str, dict[str, float]]] | None = None,
+) -> dict[str, dict[str, float]]:
+    """Sum / average KPIs (and optional :func:`policy_cost` results) across items."""
     totals: dict[str, dict[str, float]] = {}
     for policy in ("agentic", "naive"):
         rows = [r[policy] for r in results]
@@ -203,4 +263,6 @@ def aggregate(results: list[dict[str, SimulationResult]]) -> dict[str, dict[str,
             "avg_inventory": round(sum(r.avg_inventory for r in rows), 1),
             "n_orders": float(sum(r.n_orders for r in rows)),
         }
+        for key in COST_KEYS if costs else ():
+            totals[policy][key] = round(sum(c[policy][key] for c in costs), 2)
     return totals

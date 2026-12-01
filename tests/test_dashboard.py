@@ -63,7 +63,9 @@ def test_chart_builders_return_figures(pipeline_output) -> None:
 def test_forecast_figure_contains_selected_model(pipeline_output) -> None:
     result, history = pipeline_output
     names = [t.name for t in forecast_figure(history, result).data]
-    assert f"Forecast ({result.forecast.model_used})" in names
+    from dashboard.components.formatting import model_label
+
+    assert f"Forecast ({model_label(result.forecast.model_used)})" in names
     assert "80% interval" in names
 
 
@@ -97,8 +99,7 @@ def test_dashboard_pages_render_without_exceptions(api_backed_dashboard) -> None
 
     at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=180).run()
     assert not at.exception, [e.value for e in at.exception]
-    for page in ("views/forecast.py", "views/risk.py", "views/inventory.py",
-                 "views/critic.py", "views/trace.py", "views/metrics.py",
+    for page in ("views/analysis.py", "views/critic.py", "views/trace.py", "views/metrics.py",
                  "views/orchestrate.py", "views/settings.py"):
         at.switch_page(page).run()
         assert not at.exception, f"{page}: {[e.value for e in at.exception]}"
@@ -130,3 +131,45 @@ def test_dashboard_shows_banner_when_api_is_down() -> None:
         assert any("not reachable" in e.value for e in at.error)
     finally:
         set_client(None)
+
+
+def test_review_page_inbox_copilot_and_decision_lock(api_backed_dashboard, services) -> None:
+    from streamlit.testing.v1 import AppTest
+
+    item = services.repository.item_ids[0]
+    run = services.pipeline.latest()[item]
+    at = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=180).run()
+    at.switch_page("views/critic.py").run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any("Approval inbox" in m.value for m in at.markdown)
+    assert any(f"{1} pending" in m.value for m in at.markdown)
+
+    next(b for b in at.button if b.label == "Why this recommendation?").click().run()
+    assert not at.exception, [e.value for e in at.exception]
+    assert any(run.critic.recommendation.headline in m.value for m in at.markdown)
+
+    services.decisions.record(run.run_id, "APPROVED")
+    at.switch_page("views/critic.py").run()
+    assert any("already **APPROVED**" in i.value for i in at.info)
+    assert any("Nothing is waiting" in s.value for s in at.success)
+
+
+# Words a business reader should not have to decode in the plain-language steps.
+_JARGON = ("ARIMA order", "AIC", "z =", "z-value", "std", "RMSE", "WAPE", "MAPE", "backtest",
+           "multiplier", "interval width", "EOQ", "fold")
+
+
+def test_plain_language_explanations(pipeline_output) -> None:
+    from dashboard.components.explain import forecast_story, inventory_story, risk_story
+
+    result, _ = pipeline_output
+    stories = [forecast_story(result.forecast),
+               risk_story(result.risk, result.data_quality),
+               inventory_story(result.inventory)]
+    for summary, steps in stories:
+        assert summary and len(steps) >= 3
+        text = " ".join([summary, *(f"{label} {detail}" for label, detail in steps)])
+        assert not [word for word in _JARGON if word in text], text
+    # The numbers come from the agents' own results.
+    assert f"{result.risk.confidence_score:.0f}/100" in stories[1][0]
+    assert f"{result.inventory.safety_stock:,.0f} units" in " ".join(d for _, d in stories[2][1])

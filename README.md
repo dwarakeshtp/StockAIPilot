@@ -1,203 +1,217 @@
-# StockPilot AI - Agentic Demand Forecasting & Inventory Reorder Recommendations
+<div align="center">
 
-A capstone proof of concept in which four cooperating AI agents, orchestrated with
-**LangGraph**, turn Walmart (M5) daily sales history into **7-day demand forecasts** and
-**explainable reorder recommendations**. A planner reviews each recommendation (Approve /
-Modify / Reject) in a **Streamlit** dashboard.
+<img src="dashboard/assets/stockpilot_ai_icon.png" alt="StockPilot AI logo" width="96">
 
-It is built like a small production system with three tiers:
+# StockPilot AI
 
-* **Data layer:** the M5 CSVs are loaded into **SQLite** at initialisation, covering the
-  whole CA_1 FOODS category (1,437 items, 2.79M daily rows). Agents read through a
-  repository, never from files.
-* **API layer:** a **FastAPI** backend exposes data, forecasting, inventory,
-  agent-workflow, background-job, decision and evaluation endpoints.
-* **Presentation:** a **Streamlit** dashboard that talks to the API over HTTP.
+**Four AI agents that forecast demand, plan reorders and check each other's work,<br>
+so a store planner only has to make the final call.**
 
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-agents-1C3C3C?logo=langchain&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-dashboard-FF4B4B?logo=streamlit&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-data-003B57?logo=sqlite&logoColor=white)
+
+<sub>Capstone proof of concept · Walmart M5 sales data (dates moved to 2026) · store CA_1 · FOODS</sub>
+
+</div>
+
+---
+
+## ✨ At a glance
+
+| | |
+|---|---|
+| 📈 **Forecast** | Backtests ARIMA and Prophet, keeps the more accurate one and forecasts the next 7 days |
+| 🛡️ **Risk** | Scores how far to trust that forecast: 0-100 confidence, LOW / MEDIUM / HIGH risk |
+| 📦 **Inventory** | Turns it into an order: safety stock, reorder point, **HOLD · REORDER · EXPEDITE** |
+| 🧐 **Critic** | Runs 14 checks, sends the forecast back once if needed, or escalates to a human |
+| 💬 **Copilot** | Answers *"Why?"* and *"What if lead time is 10 days?"* from the agents' own numbers |
+
+> [!TIP]
+> **Numbers come from code, words from the LLM.** The optional LLM only writes
+> explanations, and every one is fact-checked against the real numbers before you see it.
+
+## 🔄 Code flow
+
+> **Sales in → a reviewed reorder plan out.** Four AI agents pass the baton; a human makes the final call.
+
+```mermaid
+flowchart LR
+    A["📊<br/>Sales"] --> B["🧹<br/>Clean"] --> C["📈<br/>Forecast"] --> D["🛡️<br/>Risk"] --> E["📦<br/>Order"] --> F{"🧐<br/>Critic"}
+    F -. "not convinced? try again" .-> C
+    F --> G(["👤<br/>You decide"])
+
+    classDef step fill:#EAF1FF,stroke:#286FF0,color:#0D1B2D,stroke-width:2px
+    classDef check fill:#FFF4E5,stroke:#D97706,color:#0D1B2D,stroke-width:2px
+    classDef human fill:#E6F7F2,stroke:#0B9B78,color:#0D1B2D,stroke-width:2px
+    class A,B,C,D,E step
+    class F check
+    class G human
 ```
-Ingestion -> Cleaning -> Feature Engineering -> Forecast Agent -> Risk & Uncertainty Agent
-          -> Inventory Planning Agent -> Critic Agent --(revise once)--> Forecast Agent
-                                                    \-> API -> Dashboard + human decision
-```
 
-| Agent | Responsibility | Core technique |
-|---|---|---|
-| Forecast Agent | Train ARIMA, Prophet and a seasonal-naive baseline; backtest; choose a model; 7-day forecast with 80% interval | statsmodels SARIMAX, Prophet, rolling-origin backtest (MAE / RMSE / MAPE / WAPE) |
-| Risk & Uncertainty Agent | Confidence score 0-100, anomaly / spike / drop detection, risk level | Weighted accuracy + interval precision + model agreement + data quality |
-| Inventory Planning Agent | Safety stock, reorder point, order quantity, stockout probability, stock projection | Normal-approximation SS with lead-time variance, order-up-to policy, pack / MOQ rounding |
-| Critic Agent | 13 validation rules, verdict, revision request, grounded business explanation | Rule engine + LLM explanation with numeric grounding check and template fallback |
+**In plain words:** clean the sales history → predict demand → size the safety buffer → work out
+how much to order → a critic double-checks (and sends it back once if needed) → you approve,
+tweak or reject.
 
-Every agent returns a **pydantic** model. Every step is written to a **JSON trace**, and the
-LLM is optional: with no API key the system runs fully deterministic and uses template
-explanations.
+## 🧰 Prerequisites
 
-## Quick start
-
-Requirements: Python 3.11+ (tested on 3.11 and 3.14).
-
-```bash
-git clone <this-repo> && cd StockAIPilot
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-python scripts/init_db.py --download --source raw   # optional: whole category from raw M5 (~450 MB download)
-scripts/dev.sh                                      # API on :8000 and dashboard on :8501
-```
-
-Or start the two tiers separately:
-
-```bash
-uvicorn src.api.main:app --port 8000     # API docs: http://localhost:8000/docs
-streamlit run dashboard/app.py           # talks to STOCKPILOT_API_URL (default http://localhost:8000)
-```
-
-On its first start the API creates `data/db/stockpilot.db`. If the raw M5 CSVs are in
-`data/raw/`, it loads the whole CA_1 FOODS category (about 10 s). Otherwise it loads the
-committed 12-item seed (`data/processed/`), so a fresh clone works without downloads. The
-simulated inventory parameters (`data/simulated/`) and the product catalog
-(`data/reference/`, illustrative food names for the anonymised M5 item codes) are committed
-too.
-
-In the dashboard, click **Run all** to run the agents for the 12 demo items as a background
-job (about 10 s: batches of 4 or more items run in parallel worker processes), or use
-**Search all items** to analyse any other SKU. The API reference
-with curl examples is in [docs/api.md](docs/api.md).
+* **Python 3.11+** and `pip`
+* *Optional:* an [OpenRouter](https://openrouter.ai) or [Cohere](https://dashboard.cohere.com)
+  API key for LLM explanations (templates are used without one)
+* *Optional:* ~1 GB of disk for the full M5 dataset
 
 <details>
-<summary>pip blocked on your network? Use conda-forge instead</summary>
+<summary><b>Main dependencies</b> (installed from <code>requirements.txt</code>)</summary>
 
-```bash
-# micromamba / mamba / conda all work
-micromamba create -p ./.venv -c conda-forge python=3.11 pandas numpy pyarrow scipy statsmodels \
-  prophet pydantic pydantic-settings pyyaml python-dotenv structlog streamlit plotly pytest \
-  pytest-cov ruff langgraph langchain-core langchain-openai sqlalchemy fastapi uvicorn httpx
-```
+| Purpose | Libraries |
+|---|---|
+| Agents and LLM | LangGraph, LangChain (OpenAI-compatible client) |
+| Forecasting | statsmodels (ARIMA), Prophet, pandas, NumPy, SciPy |
+| Backend and data | FastAPI, Uvicorn, SQLAlchemy (SQLite), pydantic |
+| Dashboard | Streamlit, Plotly |
+| Quality | pytest, ruff |
+
 </details>
 
-## Enable the LLM (optional)
+## 🚀 Steps to run
 
 ```bash
-cp .env.example .env
-# then edit .env:
-LLM_PROVIDER=openrouter            # or cohere
-OPENROUTER_API_KEY=sk-or-...       # free models end with ":free"
-OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct:free
-COHERE_API_KEY=...                 # optional second provider (fallback)
+# 1 · Install
+python -m venv .venv
+source .venv/bin/activate              # Windows (Git Bash): source .venv/Scripts/activate
+pip install -r requirements.txt
+
+# 2 · (Optional) add an LLM key
+cp .env.example .env                   # then set LLM_PROVIDER and the API key
+
+# 3 · (Optional) load the full FOODS category (1,437 products) instead of the 12-product sample
+python scripts/init_db.py --download --source raw
+
+# 4 · Start the API (:8000) and dashboard (:8501)
+scripts/dev.sh
 ```
 
-Both providers are called through OpenAI-compatible endpoints with `langchain-openai`.
-Fallbacks run in order: primary provider, then the secondary provider (if
-`LLM_ENABLE_FALLBACK=true`), then deterministic templates. Any LLM sentence that contains a
-number not present in the agent facts is rejected (grounding check) and replaced by the
-template.
+Open **http://localhost:8501** and click **Run all** in the sidebar. 🎉
 
-Token usage is kept low: once the Critic's verdict is final, a single call writes the
-explanation and the Forecast, Risk and Inventory narratives together (`llm.narration:
-batched`). Facts are sent once, as compact JSON, and nothing is generated for drafts the
-Critic sends back for revision. That is 1 call per item instead of about 4, and about 56%
-fewer prompt tokens. Identical prompts are served from an in-memory LRU cache. Set
-`llm.narration: per_agent` to restore one call per agent.
+> [!IMPORTANT]
+> **Already have a database from an earlier version?** Rebuild it once to get the 2026
+> dates and current product names (runs and decisions are kept):
+> `python scripts/init_db.py --source raw --rebuild` (or `--source processed` for the sample).
 
-## Performance
-
-Forecasting dominates run time (ARIMA order selection and backtests). The speed-ups below
-leave every number unchanged; they are configured in the `performance` section of
-`config/settings.yaml`:
-
-* The ARIMA fit from order selection is reused as the final model, and parameter standard
-  errors (never used) are skipped.
-* Batches of 4 or more items run in worker processes, up to 4 by default
-  (`STOCKPILOT_MAX_WORKERS`, 1 = sequential). The 12 demo items take about 10 s instead of
-  about 30 s. If workers cannot start, the batch runs in-process.
-* Model runs are cached per item, so Critic revisions and re-runs on unchanged data skip
-  refitting.
-* Prophet intervals are sampled with a fixed seed, so confidence scores are reproducible.
-
-## Command line
+<details>
+<summary><b>More commands</b></summary>
 
 ```bash
-python scripts/init_db.py                          # create / load the database (idempotent)
-python scripts/init_db.py --source raw --rebuild   # reload from the raw CSVs (runs and decisions kept)
-python scripts/run_pipeline.py                     # demo items -> pipeline_runs table
-python scripts/run_pipeline.py --items FOODS_3_090 FOODS_3_202
-python scripts/run_evaluation.py                   # hold-out, inventory simulation, scenarios
-pytest                                             # unit, integration, API and dashboard tests
-ruff check src tests scripts dashboard
+uvicorn src.api.main:app --port 8000                 # API only (docs at /docs)
+streamlit run dashboard/app.py                       # dashboard only
+python scripts/run_pipeline.py --items FOODS_3_090   # run the agents from the command line
+python scripts/run_evaluation.py                     # regenerate docs/evaluation_report.md
+pytest                                               # tests (offline)
+ruff check src tests scripts dashboard               # lint
 ```
 
-The same workflows over HTTP:
+</details>
 
-```bash
-curl -s -X POST localhost:8000/jobs -H 'content-type: application/json' -d '{"all_demo": true}'
-curl -s localhost:8000/recommendations
-curl -s -X POST localhost:8000/forecasts/FOODS_3_090
-```
+## 🗺️ Important modules
 
-Rebuild the 12-item parquet seed from raw M5 (optional):
+| Path | What it does |
+|---|---|
+| `config/settings.yaml` | All tunable settings: horizon, service level, Critic thresholds, LLM |
+| `src/orchestration/graph.py` | The LangGraph workflow, including the Critic revision loop |
+| `src/orchestration/runner.py` | Runs the workflow for one or many products; saves traces |
+| `src/agents/forecast_agent.py` | Forecast Agent: backtest, model choice, 7-day forecast |
+| `src/agents/risk_agent.py` | Risk Agent: confidence score, anomalies, risk level |
+| `src/agents/inventory_agent.py` | Inventory Agent: safety stock, reorder point, order quantity |
+| `src/agents/critic_agent.py` · `validation_rules.py` | Critic Agent and its 14 rules |
+| `src/agents/llm_client.py` · `grounding.py` | LLM access with fallback; fact-checking of LLM text |
+| `src/services/copilot.py` | Planner Copilot: answers questions with one tool call |
+| `src/services/` | Business logic behind the API (pipeline, jobs, decisions) |
+| `src/api/` | FastAPI app and routers ([API reference](docs/api.md)) |
+| `src/data/` · `src/db/` | Cleaning, features, SQLite loading and queries |
+| `src/models/` · `src/inventory/` | Forecasting models; inventory formulas |
+| `src/evaluation/` | Backtests, hold-out, inventory simulation, evaluation report |
+| `dashboard/` | Streamlit app: pages in `views/`, agent tabs in `sections/` |
+| `scripts/` · `tests/` | Setup and run scripts · pytest suite on synthetic data |
 
-```bash
-python scripts/build_subset.py --download          # Kaggle CLI or public GitHub mirror
-```
+## 🖥️ The dashboard
 
-## Results (12 SKUs, CA_1 / FOODS)
+| Page | What you do there |
+|---|---|
+| 🏠 **Home** | See KPIs and recommended actions; ask the Planner Copilot |
+| ✅ **Review & Approval** | Work through the approval inbox (riskiest first), read the Critic's findings, decide |
+| 🔍 **Item Analysis** | Dig into forecast, risk and inventory; try what-if scenarios |
+| 🧭 **Execution Trace** | Follow every agent step, inputs, outputs and reasoning |
+| 🎛️ **Orchestrate** | Choose products, run the agents and watch each one's status |
+| 📊 **Insights** · ⚙️ **AI Settings** | Evaluation results · the backend's live settings |
 
-Full numbers: [docs/evaluation_report.md](docs/evaluation_report.md), regenerated by
-`scripts/run_evaluation.py`.
+<p align="center">
+  <img src="docs/images/dashboard/home.png" alt="Home: KPIs, demand outlook, inventory health, recommended actions and the Planner Copilot" width="100%">
+  <br><sub><b>Home</b> · KPIs, demand outlook, inventory health, recommended actions and the Planner Copilot</sub>
+</p>
 
-* **Hold-out accuracy (real next-7-day sales):** the agent-selected model has WAPE 35.8% vs
-  42.5% for seasonal-naive, and MAE is 16% lower.
-* **Inventory simulation (56 days, actual demand):** 8 stockout days vs 51 for a naive
-  fixed-reorder rule. Fill rate is 99.2% vs 90.5%, with 12% less average inventory.
-* **Critic scenarios (11 injected cases):** 100% detection recall, 100% verdict accuracy and
-  a 100% grounding pass rate. The Risk Agent's signals alone would surface only 18% of the
-  injected issues.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/review.png" alt="Review and Approval: approval inbox sorted by risk">
+      <br><sub><b>Review & Approval</b> · approval inbox, riskiest first, with bulk approval</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/analysis.png" alt="Item Analysis: forecast KPIs and the 7-day forecast chart">
+      <br><sub><b>Item Analysis</b> · model choice, backtest error and the 7-day forecast</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/trace.png" alt="Execution Trace: every workflow step including the Critic revision loop">
+      <br><sub><b>Execution Trace</b> · every step, including the Critic's revision loop</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/dashboard/orchestrate.png" alt="Orchestrate: pick products and see each agent's result">
+      <br><sub><b>Orchestrate</b> · pick products, run the agents, see each agent's result</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/images/dashboard/insights.png" alt="Insights: forecast accuracy and model selection results" width="70%">
+      <br><sub><b>Insights</b> · out-of-sample accuracy, backtest scores and model selections</sub>
+    </td>
+  </tr>
+</table>
 
-## Project layout
+<sub>Screenshots show the 20 demo products with Hass Avocado selected. Inventory inputs are simulated.</sub>
 
-```
-config/settings.yaml        all tunable parameters (horizon, service level, critic thresholds, database, api)
-data/                       raw M5 (gitignored) / db (SQLite, gitignored) / processed seed / simulated / reference
-src/
-  config/                   pydantic settings + .env overrides
-  db/                       SQLite engine, schema, loader (init_db), SQLiteRepository, run/decision/job stores
-  api/                      FastAPI app, schemas, routers (system, items, runs, jobs, decisions, evaluation)
-  services/                 pipeline, job, decision and evaluation services used by the API
-  data/                     ingestion (M5 / parquet / synthetic), quality, cleaning, features, Repository protocol
-  models/                   BaseForecaster, ARIMA, Prophet, seasonal-naive, ensemble
-  evaluation/               metrics, backtest, hold-out, inventory simulation, scenario eval, report
-  inventory/                safety stock / ROP / ROQ / stockout formulas
-  agents/                   schemas, LLM client, grounding, prompts, 4 agents, critic rules
-  orchestration/            LangGraph state, graph, tracing, runner, human decisions
-  logging/                  structlog JSON logging
-dashboard/                  Streamlit app (7 pages) + components (api_client, state, charts, formatting)
-scripts/                    init_db / dev.sh / download / build subset / run pipeline / run evaluation
-tests/                      pytest suite (synthetic data, no network)
-docs/                       architecture, agent design, dataset, roadmap, evaluation, demo script
-notebooks/                  EDA and forecasting experiments
-outputs/                    traces, logs, evaluation (generated)
-```
+## 📊 Results
 
-## Documentation
+Scored on 20 products against real sales the system had not seen
+([full report](docs/evaluation_report.md)):
 
-* [Architecture, sequence and ER diagrams](docs/architecture.md)
-* [HTTP API reference](docs/api.md)
-* [Agent design](docs/agent_design.md)
-* [Dataset](docs/dataset.md)
-* [Implementation roadmap](docs/roadmap.md)
-* [Evaluation report](docs/evaluation_report.md)
-* [Final report](docs/final_report.md)
-* [Demo script](docs/demo_script.md) and [presentation outline](docs/presentation_outline.md)
-* [Requirement checklist](docs/requirement_checklist.md)
+| | Agents | Simple baseline |
+|---|:---:|:---:|
+| Forecast error (MAE, 4 weekly origins) | **6.66** | 7.99 |
+| Stockout days (56-day simulation) | **19** | 75 |
+| Total simulated cost | **4,089** | 6,294 |
 
-## Limitations
+Forecasts are 17% more accurate than the baseline, but always using plain ARIMA (6.51) or the
+ARIMA-Prophet ensemble (6.49) would be slightly better, so automatic model choice adds nothing
+here. The inventory policy prevents most stockouts at lower total cost, at the price of more
+frequent orders. Stock levels and costs are simulated.
 
-* M5 has no inventory data. On-hand stock, open orders, lead times, MOQs and costs are
-  **simulated** (seeded) and labelled as such in the UI and in Critic issues.
-* M5 records sales, not demand. Long zero streaks on otherwise active items are treated as
-  suspected stockouts and excluded from training.
-* One store and one category (all 1,437 FOODS SKUs are in the database; 12 named demo
-  SKUs) and a 7-day horizon, as scoped for a POC.
-* No authentication on the API. In-process agent runs are serialised (one at a time); only
-  multi-item jobs fan out to worker processes. Postgres,
-  Docker and scheduled runs are natural next steps; only the SQLAlchemy URL would change for
-  Postgres.
+## 📚 Documentation
+
+[Architecture](docs/architecture.md) · [API](docs/api.md) · [Dataset](docs/dataset.md) ·
+[Evaluation](docs/evaluation_report.md) · [Final report (PDF)](docs/report/StockPilot_AI_Final_Report.pdf) ·
+[Slides](docs/presentation/StockPilot_AI_Presentation.pptx) ·
+[Demo script and qualitative review](docs/demo_script.md) · [Requirements](docs/requirement_checklist.md) ·
+[Sample agent trace](docs/sample_trace.json) ·
+[Capstone report (PDF)](docs/report/StockPilot_AI_Final_Report.pdf) ·
+[Presentation (PDF)](docs/presentation/StockPilot_AI_Presentation.pdf) ·
+[Presentation (PowerPoint)](docs/presentation/StockPilot_AI_Presentation.pptx)
+
+## ⚠️ Limitations
+
+> [!NOTE]
+> M5 has no stock data, so **on-hand stock, lead times and costs are simulated**. The scope
+> is one store (CA_1), one category (FOODS) and a 7-day horizon. There is no authentication;
+> this is a proof of concept, not a production system.

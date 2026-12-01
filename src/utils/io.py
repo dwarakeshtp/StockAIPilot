@@ -48,19 +48,3 @@ def read_json(path: Path) -> Any:
     """Read a JSON file."""
     with path.open("r", encoding="utf-8") as handle:
         return json.load(handle)
-
-
-def append_jsonl(path: Path, record: Any) -> Path:
-    """Append one JSON record as a line to ``path``."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(to_jsonable(record), ensure_ascii=False) + "\n")
-    return path
-
-
-def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    """Read all records of a JSONL file (empty list if missing)."""
-    if not path.exists():
-        return []
-    with path.open("r", encoding="utf-8") as handle:
-        return [json.loads(line) for line in handle if line.strip()]

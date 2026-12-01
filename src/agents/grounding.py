@@ -3,6 +3,10 @@
 Every number in an LLM explanation must correspond to a number in the facts
 the LLM was given (allowing rounding and fraction-to-percent conversion).
 Dates and SKU identifiers are stripped before checking.
+
+Numbers alone are a weak check (a wrong action such as "hold" instead of
+"reorder" contains no number), so :func:`check_decision_consistency` also
+requires the explanation to state the recommended action and order quantity.
 """
 
 from __future__ import annotations
@@ -63,3 +67,29 @@ def check_grounding(text: str, facts: Any) -> tuple[bool, list[str]]:
         if not _matches(abs(float(token.replace(",", ""))), [abs(c) for c in candidates])
     ]
     return (not ungrounded, ungrounded)
+
+
+# Words that state each action; any one of them is enough.
+_ACTION_WORDS: dict[str, tuple[str, ...]] = {
+    "HOLD": ("hold", "no new order", "no order", "not reorder", "no reorder", "not needed"),
+    "REORDER": ("reorder", "order", "replenish"),
+    "EXPEDITE": ("expedite", "urgent", "rush"),
+}
+
+
+def check_decision_consistency(text: str, action: str, quantity: int) -> list[str]:
+    """Problems with how ``text`` states the recommendation (empty list = consistent).
+
+    The text must name the recommended ``action`` and, for an order, give the exact
+    ``quantity`` (thousands separators allowed).
+    """
+    problems = []
+    lowered = text.lower()
+    words = _ACTION_WORDS.get(action.upper(), (action.lower(),))
+    if not any(re.search(r"\b" + re.escape(w), lowered) for w in words):
+        problems.append(f"does not state the recommended action {action}")
+    if quantity > 0:
+        numbers = {float(n.replace(",", "")) for n in extract_numbers(text)}
+        if float(quantity) not in numbers:
+            problems.append(f"does not state the order quantity {quantity}")
+    return problems

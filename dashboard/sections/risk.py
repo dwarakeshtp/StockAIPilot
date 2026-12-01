@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import html
+
 import pandas as pd
 import streamlit as st
 
+from dashboard.components.cards import explain_panel, reason_card
+from dashboard.components.explain import risk_story
 from dashboard.components.charts import anomaly_figure, components_figure, confidence_gauge
-from dashboard.components.formatting import risk_badge
-from dashboard.components.state import get_history, get_product, require_result
-
+from dashboard.components.state import get_history, selected_result
 
 st.markdown("""
 <style>
@@ -24,9 +25,6 @@ st.markdown("""
 .ra-kpi{background:#fff;border:1px solid #e5eaf2;border-radius:14px;padding:.8rem .95rem;min-height:102px;box-shadow:0 3px 12px rgba(18,40,75,.04)}
 .ra-kpi-label{font-size:.7rem;color:#64748b;font-weight:750}.ra-kpi-value{font-size:1.35rem;color:#101b30;font-weight:900;margin-top:.45rem}.ra-kpi-help{font-size:.68rem;color:#8491a3;margin-top:2px}
 .ra-section{font-size:1rem;font-weight:850;color:#142238;margin:.4rem 0 .55rem}
-.ra-reason-summary{padding:7px 10px;background:#f2f7ff;border:1px solid #dce8fb;border-radius:9px;color:#344861;font-size:.74rem;line-height:1.4;margin:5px 0 7px}
-.ra-reason{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #edf1f6;color:#40536b;font-size:.75rem;line-height:1.35}
-.ra-reason:last-child{border:0}.ra-reason-list{margin:2px 0 5px}.ra-reason-num{width:21px;height:21px;min-width:21px;display:flex;align-items:center;justify-content:center;background:#eaf1ff;border-radius:7px;color:#286ff0;font-size:10px;font-weight:900}
 .ra-note{background:#f2f7ff;border:1px solid #dce8fb;border-radius:12px;padding:.8rem .9rem;color:#344861;font-size:.77rem;line-height:1.5}
 div[data-testid="stPlotlyChart"],div[data-testid="stDataFrame"]{background:#fff;border:1px solid #e5eaf2;border-radius:14px;padding:.35rem;box-shadow:0 3px 12px rgba(18,40,75,.035)}
 .ra-flag{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;background:#f6f8fc;margin:5px 0;color:#40536b;font-size:.76rem;font-weight:650}
@@ -34,18 +32,12 @@ div[data-testid="stPlotlyChart"],div[data-testid="stDataFrame"]{background:#fff;
 </style>
 """, unsafe_allow_html=True)
 
-result = require_result()
+result = selected_result()
 if result is None:
     st.stop()
 
 risk = result.risk
-product = get_product(result.item_id)
-st.markdown(f"""
-<div class="ra-product">
-  <div class="ra-product-icon">📦</div>
-  <div><div class="ra-small">CURRENT PRODUCT</div><div class="ra-name">{html.escape(product.name)}</div>
-  <div class="ra-meta">{html.escape(product.department)} · sold per {html.escape(product.unit)} · {html.escape(product.item_id)}</div></div>
-</div>
+st.markdown("""
 <div class="ra-hero"><div>
   <div class="ra-eyebrow">Risk intelligence / Decision support</div>
   <div class="ra-title">Risk analysis</div>
@@ -53,15 +45,20 @@ st.markdown(f"""
 </div><div class="ra-pill">● Risk assessment ready</div></div>
 """, unsafe_allow_html=True)
 
+NEUTRAL,INK="#94a3b8","#101b30"
+RISK_TONES={"LOW":"#159b62","MEDIUM":"#c57b13","HIGH":"#dc454f"}
+risk_tone=RISK_TONES.get(risk.risk_level.value,"#94a3b8")
+conf_tone="#159b62" if risk.confidence_score>=70 else "#c57b13" if risk.confidence_score>=45 else "#dc454f"
 k1,k2,k3,k4=st.columns(4,gap="medium")
-for col,label,value,helper in [
-    (k1,"CONFIDENCE SCORE",f"{risk.confidence_score:.0f}/100","Forecast reliability"),
-    (k2,"RISK LEVEL",risk.risk_level.value.title(),"Overall demand risk"),
-    (k3,"SAFETY-STOCK FACTOR",f"×{risk.uncertainty_multiplier:.2f}","Uncertainty adjustment"),
-    (k4,"RECENT ANOMALIES",str(risk.recent_anomaly_count),"Detected in last 14 days"),
+for col,label,value,helper,tone in [
+    (k1,"CONFIDENCE SCORE",f"{risk.confidence_score:.0f}/100","How far to trust the forecast",conf_tone),
+    (k2,"RISK LEVEL",risk.risk_level.value.title(),"Overall demand risk",risk_tone),
+    (k3,"SAFETY-STOCK FACTOR",f"×{risk.uncertainty_multiplier:.2f}","Extra buffer for uncertainty","#94a3b8"),
+    (k4,"RECENT ANOMALIES",str(risk.recent_anomaly_count),"Unusual days in the last 14",
+     "#dc454f" if risk.recent_anomaly_count else "#159b62"),
 ]:
     with col:
-        st.markdown(f'<div class="ra-kpi"><div class="ra-kpi-label">{label}</div><div class="ra-kpi-value">{value}</div><div class="ra-kpi-help">{helper}</div></div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="ra-kpi" style="border-top:3px solid {tone}"><div class="ra-kpi-label">{label}</div><div class="ra-kpi-value" style="color:{tone if tone != NEUTRAL else INK}">{value}</div><div class="ra-kpi-help">{helper}</div></div>',unsafe_allow_html=True)
 
 st.markdown("")
 left,right=st.columns([1,1.2],gap="medium")
@@ -75,7 +72,7 @@ with right:
 st.markdown('<div class="ra-section">Risk signals</div>',unsafe_allow_html=True)
 signals=[("Recent demand spike",risk.spike_detected,"Recent sales materially above baseline"),("Recent demand drop",risk.drop_detected,"Recent sales materially below baseline"),("Forecast spike",risk.forecast_spike,"Forecast above recent demand pattern")]
 signal_cols=st.columns(3,gap="medium")
-for col,(label,active,detail) in zip(signal_cols,signals):
+for col,(label,active,detail) in zip(signal_cols,signals, strict=False):
     with col:
         color="#dc454f" if active else "#159b62"
         state="Detected" if active else "Not detected"
@@ -98,44 +95,14 @@ with b:
     st.markdown('<div class="ra-section">Data quality</div>',unsafe_allow_html=True)
     st.markdown(f'<div class="ra-kpi"><div class="ra-kpi-label">DATA QUALITY SCORE</div><div class="ra-kpi-value">{dq.score:.0%}</div><div class="ra-kpi-help">Based on the input data quality checks</div></div>',unsafe_allow_html=True)
     if dq.issues:
-        for issue in dq.issues:
-            st.markdown(f"- **{html.escape(str(issue.severity))}** · {html.escape(str(issue.message))}")
+        reason_card("Data-quality issues",
+                    [(str(issue.severity), issue.message) for issue in dq.issues],
+                    variant="risk", chips=[(f"{len(dq.issues)} issue(s)", "")], bullets=True)
     else:
         st.caption("No data-quality issues reported.")
     st.markdown(f'<div class="ra-note">Recent 7-day demand is <b>{risk.recent_to_baseline_ratio:.2f}×</b> the prior 28-day baseline. Relative forecast interval width: <b>{risk.relative_interval_width:.2f}</b>.</div>',unsafe_allow_html=True)
 
-# Replace opaque raw bullet dump with a short, human-readable explanation.
 with st.expander("How the Risk Agent reached this assessment", expanded=False):
-    st.markdown("**Risk assessment, in plain language**")
-    st.markdown(
-        '<div class="ra-reason-summary">The Risk Agent checks how reliable the forecast appears, '
-        'how wide its uncertainty range is, whether demand has changed unusually, and whether the '
-        'underlying data has quality issues. These signals help determine the risk level and the '
-        'uncertainty adjustment used by inventory planning.</div>',
-        unsafe_allow_html=True,
-    )
-    reason_steps = [
-        ("Forecast reliability", f"Confidence score: {risk.confidence_score:.0f}/100. This summarizes the confidence signals recorded by the workflow."),
-        ("Demand pattern", f"Recent 7-day demand is {risk.recent_to_baseline_ratio:.2f}× the prior 28-day baseline."),
-        ("Unusual activity", f"{risk.recent_anomaly_count} anomalies were counted in the recent 14-day window. Demand spike: {'detected' if risk.spike_detected else 'not detected'}; demand drop: {'detected' if risk.drop_detected else 'not detected'}."),
-        ("Forecast uncertainty", f"Relative interval width is {risk.relative_interval_width:.2f}; the inventory uncertainty multiplier is ×{risk.uncertainty_multiplier:.2f}."),
-        ("Data checks", f"Data-quality score: {result.data_quality.score:.0%}; {len(result.data_quality.issues)} issue(s) reported."),
-        ("Final assessment", f"The Risk Agent assigned {risk.risk_level.value.lower()} risk based on the recorded signals."),
-    ]
-    reason_rows = "".join(
-        f'<div class="ra-reason"><span class="ra-reason-num">{idx:02d}</span>'
-        f'<div><b>{html.escape(label)}:</b> {html.escape(detail)}</div></div>'
-        for idx, (label, detail) in enumerate(reason_steps, 1)
-    )
-    st.markdown(f'<div class="ra-reason-list">{reason_rows}</div>', unsafe_allow_html=True)
-    if risk.reasoning:
-        st.markdown("**Additional agent notes**")
-        notes = "".join(
-            f'<div class="ra-reason"><span class="ra-reason-num">•</span>'
-            f'<div>{html.escape(str(line))}</div></div>'
-            for line in risk.reasoning
-        )
-        st.markdown(f'<div class="ra-reason-list">{notes}</div>', unsafe_allow_html=True)
-    if risk.narrative:
-        st.markdown("**Risk narrative**")
-        st.write(risk.narrative)
+    summary, steps = risk_story(risk, result.data_quality)
+    explain_panel(summary, steps, key=f"risk_tech_{result.item_id}",
+                  technical=risk.reasoning, narrative=risk.narrative)

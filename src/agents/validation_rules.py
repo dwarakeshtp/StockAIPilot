@@ -137,6 +137,23 @@ class NoSkillRule(ValidationRule):
         return []
 
 
+class NoBacktestDataRule(ValidationRule):
+    """A forecast that could not be backtested must be checked by a human."""
+
+    rule_id = "no_backtest_data"
+    escalates = True
+
+    def check(self, ctx: CriticContext) -> list[ValidationIssue]:
+        """Flag a selected model with no scorable backtest points."""
+        metrics = ctx.forecast.selected_metrics
+        if metrics.n == 0 or metrics.mae is None or not math.isfinite(metrics.mae):
+            return [self.issue("WARNING", "forecast_agent",
+                               "Forecast accuracy could not be backtested (no usable recent "
+                               "sales, e.g. a long zero-sales streak); check whether the item "
+                               "is still sold.")]
+        return []
+
+
 class ExcessiveOrderRule(ValidationRule):
     """Post-order cover must not exceed the maximum days of cover."""
 
@@ -277,6 +294,7 @@ def default_rules() -> list[ValidationRule]:
         ForecastAccuracyRule(),
         ModelDisagreementRule(),
         NoSkillRule(),
+        NoBacktestDataRule(),
         ExcessiveOrderRule(),
         SafetyStockSanityRule(),
         RiskActionConsistencyRule(),

@@ -1,26 +1,160 @@
 {
-  "generated_at": "2026-11-28T14:04:04.914253+00:00",
-  "data_source": "sqlite:m5_processed",
-  "n_items": 12,
+  "generated_at": "2026-11-30T18:07:26.341644+00:00",
+  "data_source": "sqlite:m5_raw",
+  "n_items": 20,
+  "rolling_holdout": {
+    "n_origins": 4,
+    "n_items": 20,
+    "n_cases": 80,
+    "origins": [
+      "2026-04-26",
+      "2026-05-03",
+      "2026-05-10",
+      "2026-05-17"
+    ],
+    "by_model": {
+      "agent_selected": {
+        "mae": 6.6569,
+        "rmse": 9.5156,
+        "mape": 0.4826,
+        "wape": 0.2925,
+        "n": 560
+      },
+      "arima": {
+        "mae": 6.5083,
+        "rmse": 9.3762,
+        "mape": 0.45,
+        "wape": 0.2859,
+        "n": 560
+      },
+      "ensemble": {
+        "mae": 6.4886,
+        "rmse": 9.1987,
+        "mape": 0.4696,
+        "wape": 0.2851,
+        "n": 560
+      },
+      "prophet": {
+        "mae": 7.2382,
+        "rmse": 9.9997,
+        "mape": 0.5249,
+        "wape": 0.318,
+        "n": 560
+      },
+      "seasonal_naive": {
+        "mae": 7.9911,
+        "rmse": 11.2727,
+        "mape": 0.5696,
+        "wape": 0.3511,
+        "n": 560
+      }
+    },
+    "by_origin": [
+      {
+        "origin": "2026-04-26",
+        "items": 20,
+        "mae_selected": 6.066,
+        "mae_naive": 6.879,
+        "win_rate": 0.6
+      },
+      {
+        "origin": "2026-05-03",
+        "items": 20,
+        "mae_selected": 7.429,
+        "mae_naive": 7.336,
+        "win_rate": 0.55
+      },
+      {
+        "origin": "2026-05-10",
+        "items": 20,
+        "mae_selected": 6.162,
+        "mae_naive": 8.629,
+        "win_rate": 0.8
+      },
+      {
+        "origin": "2026-05-17",
+        "items": 20,
+        "mae_selected": 6.971,
+        "mae_naive": 9.121,
+        "win_rate": 0.7
+      }
+    ],
+    "wins": 53,
+    "ties": 0,
+    "win_rate_vs_naive": 0.6625,
+    "step_days": 7,
+    "horizon_days": 7,
+    "failed_runs": []
+  },
   "inventory_simulation": {
     "days": 56,
     "totals": {
       "agentic": {
-        "stockout_days": 8.0,
-        "lost_units": 130.2,
-        "fill_rate": 0.9923,
-        "avg_inventory": 2085.3,
-        "n_orders": 83.0
+        "stockout_days": 19.0,
+        "lost_units": 259.7,
+        "fill_rate": 0.9895,
+        "avg_inventory": 2876.5,
+        "n_orders": 141.0,
+        "holding_cost": 145.65,
+        "ordering_cost": 3525.0,
+        "lost_sales_cost": 418.32,
+        "total_cost": 4088.96
       },
       "naive": {
-        "stockout_days": 51.0,
-        "lost_units": 1590.8,
-        "fill_rate": 0.9054,
-        "avg_inventory": 2379.8,
-        "n_orders": 48.0
+        "stockout_days": 75.0,
+        "lost_units": 2027.8,
+        "fill_rate": 0.9178,
+        "avg_inventory": 3657.0,
+        "n_orders": 80.0,
+        "holding_cost": 151.28,
+        "ordering_cost": 2000.0,
+        "lost_sales_cost": 4142.86,
+        "total_cost": 6294.15
       }
     },
     "by_item": [
+      {
+        "item_id": "FOODS_1_018",
+        "model": "prophet",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 0,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 1.0,
+        "avg_inv_agentic": 71.8,
+        "avg_inv_naive": 142.5,
+        "orders_agentic": 6,
+        "orders_naive": 3,
+        "cost_agentic": 151.76,
+        "cost_naive": 78.5
+      },
+      {
+        "item_id": "FOODS_1_042",
+        "model": "ensemble",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 1,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 0.9694,
+        "avg_inv_agentic": 46.5,
+        "avg_inv_naive": 32.4,
+        "orders_agentic": 6,
+        "orders_naive": 3,
+        "cost_agentic": 151.14,
+        "cost_naive": 79.38
+      },
+      {
+        "item_id": "FOODS_2_197",
+        "model": "prophet",
+        "stockout_days_agentic": 2,
+        "stockout_days_naive": 12,
+        "fill_rate_agentic": 0.9745,
+        "fill_rate_naive": 0.7886,
+        "avg_inv_agentic": 88.5,
+        "avg_inv_naive": 86.4,
+        "orders_agentic": 9,
+        "orders_naive": 4,
+        "cost_agentic": 299.14,
+        "cost_naive": 657.92
+      },
       {
         "item_id": "FOODS_3_064",
         "model": "arima",
@@ -31,31 +165,51 @@
         "avg_inv_agentic": 136.3,
         "avg_inv_naive": 279.4,
         "orders_agentic": 7,
-        "orders_naive": 5
+        "orders_naive": 5,
+        "cost_agentic": 179.03,
+        "cost_naive": 133.25
+      },
+      {
+        "item_id": "FOODS_3_080",
+        "model": "prophet",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 0,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 1.0,
+        "avg_inv_agentic": 123.3,
+        "avg_inv_naive": 163.6,
+        "orders_agentic": 7,
+        "orders_naive": 4,
+        "cost_agentic": 180.15,
+        "cost_naive": 106.84
       },
       {
         "item_id": "FOODS_3_090",
-        "model": "prophet",
-        "stockout_days_agentic": 1,
+        "model": "ensemble",
+        "stockout_days_agentic": 0,
         "stockout_days_naive": 7,
-        "fill_rate_agentic": 0.992,
+        "fill_rate_agentic": 1.0,
         "fill_rate_naive": 0.9228,
-        "avg_inv_agentic": 357.6,
+        "avg_inv_agentic": 384.3,
         "avg_inv_naive": 361.5,
         "orders_agentic": 8,
-        "orders_naive": 4
+        "orders_naive": 4,
+        "cost_agentic": 215.33,
+        "cost_naive": 361.42
       },
       {
         "item_id": "FOODS_3_120",
-        "model": "arima",
+        "model": "ensemble",
         "stockout_days_agentic": 2,
         "stockout_days_naive": 16,
         "fill_rate_agentic": 0.9757,
         "fill_rate_naive": 0.6466,
-        "avg_inv_agentic": 438.0,
+        "avg_inv_agentic": 378.0,
         "avg_inv_naive": 124.8,
-        "orders_agentic": 6,
-        "orders_naive": 4
+        "orders_agentic": 7,
+        "orders_naive": 4,
+        "cost_agentic": 401.15,
+        "cost_naive": 2724.68
       },
       {
         "item_id": "FOODS_3_148",
@@ -64,34 +218,54 @@
         "stockout_days_naive": 0,
         "fill_rate_agentic": 1.0,
         "fill_rate_naive": 1.0,
-        "avg_inv_agentic": 54.1,
+        "avg_inv_agentic": 62.2,
         "avg_inv_naive": 79.0,
         "orders_agentic": 5,
-        "orders_naive": 4
+        "orders_naive": 4,
+        "cost_agentic": 126.46,
+        "cost_naive": 101.85
       },
       {
         "item_id": "FOODS_3_252",
-        "model": "arima",
+        "model": "prophet",
         "stockout_days_agentic": 0,
         "stockout_days_naive": 0,
         "fill_rate_agentic": 1.0,
         "fill_rate_naive": 1.0,
-        "avg_inv_agentic": 204.2,
+        "avg_inv_agentic": 178.0,
         "avg_inv_naive": 279.1,
-        "orders_agentic": 7,
-        "orders_naive": 5
+        "orders_agentic": 8,
+        "orders_naive": 5,
+        "cost_agentic": 207.03,
+        "cost_naive": 136.03
       },
       {
         "item_id": "FOODS_3_282",
-        "model": "arima",
-        "stockout_days_agentic": 2,
+        "model": "ensemble",
+        "stockout_days_agentic": 3,
         "stockout_days_naive": 8,
-        "fill_rate_agentic": 0.9775,
+        "fill_rate_agentic": 0.9639,
         "fill_rate_naive": 0.9072,
-        "avg_inv_agentic": 155.0,
+        "avg_inv_agentic": 140.2,
         "avg_inv_naive": 129.8,
+        "orders_agentic": 8,
+        "orders_naive": 4,
+        "cost_agentic": 283.79,
+        "cost_naive": 300.99
+      },
+      {
+        "item_id": "FOODS_3_295",
+        "model": "prophet",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 0,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 1.0,
+        "avg_inv_agentic": 119.5,
+        "avg_inv_naive": 341.3,
         "orders_agentic": 6,
-        "orders_naive": 4
+        "orders_naive": 4,
+        "cost_agentic": 152.38,
+        "cost_naive": 106.81
       },
       {
         "item_id": "FOODS_3_351",
@@ -100,34 +274,68 @@
         "stockout_days_naive": 0,
         "fill_rate_agentic": 1.0,
         "fill_rate_naive": 1.0,
-        "avg_inv_agentic": 65.8,
+        "avg_inv_agentic": 64.1,
         "avg_inv_naive": 122.4,
         "orders_agentic": 5,
-        "orders_naive": 4
+        "orders_naive": 4,
+        "cost_agentic": 126.5,
+        "cost_naive": 102.86
       },
       {
         "item_id": "FOODS_3_455",
-        "model": "arima",
-        "stockout_days_agentic": 1,
+        "model": "prophet",
+        "stockout_days_agentic": 2,
         "stockout_days_naive": 0,
-        "fill_rate_agentic": 0.9965,
+        "fill_rate_agentic": 0.9712,
         "fill_rate_naive": 1.0,
-        "avg_inv_agentic": 51.7,
+        "avg_inv_agentic": 55.8,
         "avg_inv_naive": 107.2,
-        "orders_agentic": 7,
-        "orders_naive": 4
+        "orders_agentic": 6,
+        "orders_naive": 4,
+        "cost_agentic": 175.34,
+        "cost_naive": 106.62
+      },
+      {
+        "item_id": "FOODS_3_501",
+        "model": "prophet",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 0,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 1.0,
+        "avg_inv_agentic": 186.8,
+        "avg_inv_naive": 300.8,
+        "orders_agentic": 6,
+        "orders_naive": 4,
+        "cost_agentic": 153.73,
+        "cost_naive": 106.0
       },
       {
         "item_id": "FOODS_3_519",
-        "model": "ensemble",
-        "stockout_days_agentic": 1,
+        "model": "arima",
+        "stockout_days_agentic": 9,
         "stockout_days_naive": 12,
-        "fill_rate_agentic": 0.9788,
+        "fill_rate_agentic": 0.8274,
         "fill_rate_naive": 0.5965,
-        "avg_inv_agentic": 84.0,
+        "avg_inv_agentic": 42.6,
         "avg_inv_naive": 40.1,
-        "orders_agentic": 12,
-        "orders_naive": 4
+        "orders_agentic": 11,
+        "orders_naive": 4,
+        "cost_agentic": 350.88,
+        "cost_naive": 275.91
+      },
+      {
+        "item_id": "FOODS_3_555",
+        "model": "arima",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 10,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 0.8404,
+        "avg_inv_agentic": 134.0,
+        "avg_inv_naive": 109.8,
+        "orders_agentic": 8,
+        "orders_naive": 4,
+        "cost_agentic": 205.6,
+        "cost_naive": 297.85
       },
       {
         "item_id": "FOODS_3_586",
@@ -139,19 +347,37 @@
         "avg_inv_agentic": 204.4,
         "avg_inv_naive": 358.3,
         "orders_agentic": 7,
-        "orders_naive": 4
+        "orders_naive": 4,
+        "cost_agentic": 183.55,
+        "cost_naive": 114.98
       },
       {
         "item_id": "FOODS_3_587",
         "model": "arima",
         "stockout_days_agentic": 1,
         "stockout_days_naive": 0,
-        "fill_rate_agentic": 0.9948,
+        "fill_rate_agentic": 0.9995,
         "fill_rate_naive": 1.0,
-        "avg_inv_agentic": 157.6,
+        "avg_inv_agentic": 162.5,
         "avg_inv_naive": 378.4,
         "orders_agentic": 6,
-        "orders_naive": 3
+        "orders_naive": 3,
+        "cost_agentic": 161.0,
+        "cost_naive": 98.37
+      },
+      {
+        "item_id": "FOODS_3_681",
+        "model": "arima",
+        "stockout_days_agentic": 0,
+        "stockout_days_naive": 1,
+        "fill_rate_agentic": 1.0,
+        "fill_rate_naive": 0.9946,
+        "avg_inv_agentic": 121.1,
+        "avg_inv_naive": 100.4,
+        "orders_agentic": 8,
+        "orders_naive": 6,
+        "cost_agentic": 203.02,
+        "cost_naive": 156.47
       },
       {
         "item_id": "FOODS_3_714",
@@ -163,9 +389,17 @@
         "avg_inv_agentic": 176.6,
         "avg_inv_naive": 119.8,
         "orders_agentic": 7,
-        "orders_naive": 3
+        "orders_naive": 3,
+        "cost_agentic": 181.98,
+        "cost_naive": 247.42
       }
-    ]
+    ],
+    "cost_assumptions": {
+      "ordering_cost_per_order": 25.0,
+      "lost_sales_penalty": 1.0,
+      "holding": "avg inventory x unit_cost x holding_cost_rate x days / 365",
+      "lost_sales": "lost units x unit_cost x lost_sales_penalty"
+    }
   },
   "scenario_evaluation": {
     "n_scenarios": 11,
@@ -173,7 +407,7 @@
     "precision": 1.0,
     "strict_precision": 0.6875,
     "verdict_accuracy": 1.0,
-    "grounding_pass_rate": 1.0,
+    "grounding_pass_rate": 0.8182,
     "recall_without_critic": 0.1818,
     "scenarios": [
       {
@@ -321,45 +555,210 @@
       }
     ]
   },
+  "demand_shock_evaluation": {
+    "n_items": 3,
+    "n_scenarios": 9,
+    "shock_days": 7,
+    "holdout_days": 7,
+    "scenarios": [
+      {
+        "item_id": "FOODS_1_018",
+        "scenario": "baseline",
+        "history_shock_factor": 1.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 4.5963,
+        "rmse": 5.402,
+        "wape": 0.5274,
+        "n": 7,
+        "risk_signal_detected": false,
+        "risk_level": "MEDIUM",
+        "mae_change_vs_baseline_pct": 0.0
+      },
+      {
+        "item_id": "FOODS_1_018",
+        "scenario": "spike_2x",
+        "history_shock_factor": 2.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 5.3966,
+        "rmse": 6.4641,
+        "wape": 0.6193,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": 17.41
+      },
+      {
+        "item_id": "FOODS_1_018",
+        "scenario": "drop_50pct",
+        "history_shock_factor": 0.5,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 4.7574,
+        "rmse": 5.4601,
+        "wape": 0.5459,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": 3.5
+      },
+      {
+        "item_id": "FOODS_1_042",
+        "scenario": "baseline",
+        "history_shock_factor": 1.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 1.7389,
+        "rmse": 2.0631,
+        "wape": 0.5292,
+        "n": 7,
+        "risk_signal_detected": false,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": 0.0
+      },
+      {
+        "item_id": "FOODS_1_042",
+        "scenario": "spike_2x",
+        "history_shock_factor": 2.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 1.7236,
+        "rmse": 2.0287,
+        "wape": 0.5246,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": -0.88
+      },
+      {
+        "item_id": "FOODS_1_042",
+        "scenario": "drop_50pct",
+        "history_shock_factor": 0.5,
+        "shock_days": 7,
+        "model": "prophet",
+        "mae": 1.8424,
+        "rmse": 2.1888,
+        "wape": 0.5607,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": 5.95
+      },
+      {
+        "item_id": "FOODS_2_197",
+        "scenario": "baseline",
+        "history_shock_factor": 1.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 5.1563,
+        "rmse": 6.4792,
+        "wape": 0.2983,
+        "n": 7,
+        "risk_signal_detected": false,
+        "risk_level": "MEDIUM",
+        "mae_change_vs_baseline_pct": 0.0
+      },
+      {
+        "item_id": "FOODS_2_197",
+        "scenario": "spike_2x",
+        "history_shock_factor": 2.0,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 22.3591,
+        "rmse": 22.7792,
+        "wape": 1.2935,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": 333.63
+      },
+      {
+        "item_id": "FOODS_2_197",
+        "scenario": "drop_50pct",
+        "history_shock_factor": 0.5,
+        "shock_days": 7,
+        "model": "arima",
+        "mae": 4.1449,
+        "rmse": 4.7095,
+        "wape": 0.2398,
+        "n": 7,
+        "risk_signal_detected": true,
+        "risk_level": "HIGH",
+        "mae_change_vs_baseline_pct": -19.61
+      }
+    ],
+    "method": "Perturb the last seven observed history days, rerun the full agent pipeline, and score its next-seven-day forecast against untouched real holdout actuals. Holdout actuals are not passed to agents."
+  },
   "holdout_accuracy": {
     "by_model": {
       "agent_selected": {
-        "mae": 8.5715,
-        "rmse": 14.6002,
-        "mape": 1.0938,
-        "wape": 0.3584,
-        "n": 84
+        "mae": 7.5474,
+        "rmse": 12.3123,
+        "mape": 0.8565,
+        "wape": 0.359,
+        "n": 140
       },
       "arima": {
-        "mae": 9.0783,
-        "rmse": 14.8755,
-        "mape": 1.1443,
-        "wape": 0.3796,
-        "n": 84
+        "mae": 7.9077,
+        "rmse": 12.4778,
+        "mape": 0.8942,
+        "wape": 0.3762,
+        "n": 140
       },
       "ensemble": {
-        "mae": 8.6219,
-        "rmse": 13.9684,
-        "mape": 1.0641,
-        "wape": 0.3605,
-        "n": 84
+        "mae": 7.4606,
+        "rmse": 11.777,
+        "mape": 0.8225,
+        "wape": 0.3549,
+        "n": 140
       },
       "prophet": {
-        "mae": 8.772,
-        "rmse": 14.1229,
-        "mape": 1.0078,
-        "wape": 0.3668,
-        "n": 84
+        "mae": 7.5924,
+        "rmse": 12.016,
+        "mape": 0.7824,
+        "wape": 0.3612,
+        "n": 140
       },
       "seasonal_naive": {
-        "mae": 10.1667,
-        "rmse": 18.2854,
-        "mape": 0.9385,
-        "wape": 0.4251,
-        "n": 84
+        "mae": 8.95,
+        "rmse": 15.3495,
+        "mape": 0.7995,
+        "wape": 0.4258,
+        "n": 140
       }
     },
     "by_item": [
+      {
+        "item_id": "FOODS_1_018",
+        "actual_7d": 61.0,
+        "forecast_7d": 65.0,
+        "mae": 4.5963,
+        "rmse": 5.402,
+        "mape": 1.0779,
+        "wape": 0.5274,
+        "n": 7
+      },
+      {
+        "item_id": "FOODS_1_042",
+        "actual_7d": 23.0,
+        "forecast_7d": 26.6,
+        "mae": 1.7389,
+        "rmse": 2.0631,
+        "mape": 0.3955,
+        "wape": 0.5292,
+        "n": 7
+      },
+      {
+        "item_id": "FOODS_2_197",
+        "actual_7d": 121.0,
+        "forecast_7d": 153.9,
+        "mae": 5.1563,
+        "rmse": 6.4792,
+        "mape": 0.4654,
+        "wape": 0.2983,
+        "n": 7
+      },
       {
         "item_id": "FOODS_3_064",
         "actual_7d": 195.0,
@@ -371,13 +770,23 @@
         "n": 7
       },
       {
+        "item_id": "FOODS_3_080",
+        "actual_7d": 113.0,
+        "forecast_7d": 129.1,
+        "mae": 5.0863,
+        "rmse": 5.6477,
+        "mape": 0.3407,
+        "wape": 0.3151,
+        "n": 7
+      },
+      {
         "item_id": "FOODS_3_090",
         "actual_7d": 387.0,
-        "forecast_7d": 323.9,
-        "mae": 20.6454,
-        "rmse": 25.6277,
-        "mape": 0.3888,
-        "wape": 0.3734,
+        "forecast_7d": 327.4,
+        "mae": 20.5647,
+        "rmse": 25.4408,
+        "mape": 0.3911,
+        "wape": 0.372,
         "n": 7
       },
       {
@@ -421,6 +830,16 @@
         "n": 7
       },
       {
+        "item_id": "FOODS_3_295",
+        "actual_7d": 142.0,
+        "forecast_7d": 170.0,
+        "mae": 9.6817,
+        "rmse": 11.2115,
+        "mape": 0.6487,
+        "wape": 0.4773,
+        "n": 7
+      },
+      {
         "item_id": "FOODS_3_351",
         "actual_7d": 55.0,
         "forecast_7d": 73.4,
@@ -441,13 +860,33 @@
         "n": 7
       },
       {
+        "item_id": "FOODS_3_501",
+        "actual_7d": 178.0,
+        "forecast_7d": 176.9,
+        "mae": 9.1763,
+        "rmse": 10.595,
+        "mape": 0.4975,
+        "wape": 0.3609,
+        "n": 7
+      },
+      {
         "item_id": "FOODS_3_519",
         "actual_7d": 118.0,
-        "forecast_7d": 141.5,
-        "mae": 7.0757,
-        "rmse": 7.9191,
-        "mape": 0.6943,
-        "wape": 0.4197,
+        "forecast_7d": 142.1,
+        "mae": 7.0837,
+        "rmse": 7.9523,
+        "mape": 0.6976,
+        "wape": 0.4202,
+        "n": 7
+      },
+      {
+        "item_id": "FOODS_3_555",
+        "actual_7d": 125.0,
+        "forecast_7d": 148.0,
+        "mae": 5.7526,
+        "rmse": 6.314,
+        "mape": 0.364,
+        "wape": 0.3221,
         "n": 7
       },
       {
@@ -471,6 +910,16 @@
         "n": 7
       },
       {
+        "item_id": "FOODS_3_681",
+        "actual_7d": 171.0,
+        "forecast_7d": 135.1,
+        "mae": 6.9739,
+        "rmse": 9.8885,
+        "mape": 0.2447,
+        "wape": 0.2855,
+        "n": 7
+      },
+      {
         "item_id": "FOODS_3_714",
         "actual_7d": 149.0,
         "forecast_7d": 127.0,
@@ -481,140 +930,5 @@
         "n": 7
       }
     ]
-  },
-  "demand_shock_evaluation": {
-    "n_items": 3,
-    "n_scenarios": 9,
-    "shock_days": 7,
-    "holdout_days": 7,
-    "scenarios": [
-      {
-        "item_id": "FOODS_3_064",
-        "scenario": "baseline",
-        "history_shock_factor": 1.0,
-        "shock_days": 7,
-        "model": "arima",
-        "mae": 4.8763,
-        "rmse": 7.3037,
-        "wape": 0.175,
-        "n": 7,
-        "risk_signal_detected": false,
-        "risk_level": "LOW",
-        "mae_change_vs_baseline_pct": 0.0
-      },
-      {
-        "item_id": "FOODS_3_064",
-        "scenario": "spike_2x",
-        "history_shock_factor": 2.0,
-        "shock_days": 7,
-        "model": "arima",
-        "mae": 15.3771,
-        "rmse": 17.0982,
-        "wape": 0.552,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": 215.34
-      },
-      {
-        "item_id": "FOODS_3_064",
-        "scenario": "drop_50pct",
-        "history_shock_factor": 0.5,
-        "shock_days": 7,
-        "model": "arima",
-        "mae": 7.6283,
-        "rmse": 9.3802,
-        "wape": 0.2738,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": 56.44
-      },
-      {
-        "item_id": "FOODS_3_090",
-        "scenario": "baseline",
-        "history_shock_factor": 1.0,
-        "shock_days": 7,
-        "model": "prophet",
-        "mae": 20.6454,
-        "rmse": 25.6277,
-        "wape": 0.3734,
-        "n": 7,
-        "risk_signal_detected": false,
-        "risk_level": "MEDIUM",
-        "mae_change_vs_baseline_pct": 0.0
-      },
-      {
-        "item_id": "FOODS_3_090",
-        "scenario": "spike_2x",
-        "history_shock_factor": 2.0,
-        "shock_days": 7,
-        "model": "prophet",
-        "mae": 37.9707,
-        "rmse": 44.6891,
-        "wape": 0.6868,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": 83.92
-      },
-      {
-        "item_id": "FOODS_3_090",
-        "scenario": "drop_50pct",
-        "history_shock_factor": 0.5,
-        "shock_days": 7,
-        "model": "ensemble",
-        "mae": 21.3521,
-        "rmse": 29.8408,
-        "wape": 0.3862,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": 3.42
-      },
-      {
-        "item_id": "FOODS_3_120",
-        "scenario": "baseline",
-        "history_shock_factor": 1.0,
-        "shock_days": 7,
-        "model": "arima",
-        "mae": 31.2716,
-        "rmse": 38.7836,
-        "wape": 1.6096,
-        "n": 7,
-        "risk_signal_detected": false,
-        "risk_level": "MEDIUM",
-        "mae_change_vs_baseline_pct": 0.0
-      },
-      {
-        "item_id": "FOODS_3_120",
-        "scenario": "spike_2x",
-        "history_shock_factor": 2.0,
-        "shock_days": 7,
-        "model": "ensemble",
-        "mae": 57.22,
-        "rmse": 62.7769,
-        "wape": 2.9451,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": 82.98
-      },
-      {
-        "item_id": "FOODS_3_120",
-        "scenario": "drop_50pct",
-        "history_shock_factor": 0.5,
-        "shock_days": 7,
-        "model": "arima",
-        "mae": 21.3807,
-        "rmse": 26.7501,
-        "wape": 1.1005,
-        "n": 7,
-        "risk_signal_detected": true,
-        "risk_level": "HIGH",
-        "mae_change_vs_baseline_pct": -31.63
-      }
-    ],
-    "method": "Perturb the last seven observed history days, rerun the full agent pipeline, and score its next-seven-day forecast against untouched real holdout actuals. Holdout actuals are not passed to agents."
   }
 }

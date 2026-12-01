@@ -71,13 +71,6 @@ class SQLiteRepository:
                 "Run `python scripts/init_db.py`.")
         return entries
 
-    def clear_cache(self) -> None:
-        """Forget cached slices (call after reloading the data tables)."""
-        with self._lock:
-            self._sales_cache.clear()
-            for name in ("meta", "item_ids", "future_calendar", "history_window"):
-                self.__dict__.pop(name, None)
-
     @property
     def source(self) -> str:
         """``sqlite:<loader source>``, e.g. ``sqlite:m5_raw``."""
@@ -120,8 +113,8 @@ class SQLiteRepository:
                                 ).first() is not None
 
     def search_items(self, search: str | None = None, department: str | None = None,
-                     demo_only: bool = False, limit: int = 50,
-                     offset: int = 0) -> tuple[list[dict[str, Any]], int]:
+                     demo_only: bool = False, limit: int = 50, offset: int = 0,
+                     item_ids: list[str] | None = None) -> tuple[list[dict[str, Any]], int]:
         """Page through the item master.
 
         Returns:
@@ -137,12 +130,34 @@ class SQLiteRepository:
                                   items.c.dept_id == department))
         if demo_only:
             conditions.append(items.c.is_demo)
+        if item_ids:
+            conditions.append(items.c.item_id.in_(item_ids))
         query = select(items).where(*conditions)
         with self.engine.connect() as conn:
             total = conn.execute(select(func.count()).select_from(query.subquery())).scalar_one()
             rows = conn.execute(query.order_by(items.c.is_demo.desc(), items.c.item_id)
                                 .limit(limit).offset(offset)).all()
         return [_item_dict(r) for r in rows], int(total)
+
+    def daily_sales_total(self, item_ids: list[str], days: int) -> pd.DataFrame:
+        """Units sold per day, summed over ``item_ids``, for the last ``days`` of history.
+
+        One SQL aggregate instead of fetching every item's history (used by the
+        dashboard's demand chart).
+        """
+        start = (self.last_date - pd.Timedelta(days=days - 1)).strftime("%Y-%m-%d")
+        end = self.last_date.strftime("%Y-%m-%d")
+        if not item_ids:
+            return pd.DataFrame(columns=["date", "units"])
+        params = {"start": start, "end": end,
+                  **{f"i{n}": item for n, item in enumerate(item_ids)}}
+        placeholders = ", ".join(f":i{n}" for n in range(len(item_ids)))
+        query = text(
+            "SELECT date, SUM(units) AS units FROM daily_sales "
+            f"WHERE item_id IN ({placeholders}) AND date BETWEEN :start AND :end "
+            "GROUP BY date ORDER BY date")
+        with self.engine.connect() as conn:
+            return pd.read_sql(query, conn, params=params)
 
     def item(self, item_id: str) -> dict[str, Any] | None:
         """Item master row with display metadata (``None`` if unknown)."""

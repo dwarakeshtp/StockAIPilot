@@ -119,7 +119,7 @@ def _items_frame(ids: pd.DataFrame, demo_ids: list[str], settings: Settings) -> 
 
 def choose_demo_items(settings: Settings, item_ids: list[str],
                       window: pd.DataFrame | None = None) -> list[str]:
-    """Choose up to ``n_items`` SKUs, retaining curated examples and adding variety.
+    """Choose up to ``n_items`` SKUs: curated catalogue profiles first, then variety.
 
     Explicit ``data.item_ids`` is treated as an allow-list. With automatic
     selection, catalogue SKUs are retained first, then the remaining slots are
@@ -139,8 +139,11 @@ def choose_demo_items(settings: Settings, item_ids: list[str],
         return configured[: settings.data.n_items]
 
     target = min(settings.data.n_items, len(available))
-    catalogued = sorted(set(load_catalog(settings.data.catalog_path)).intersection(available))
-    selected = catalogued[:target]
+    # The catalogue names every FOODS SKU, so only the hand-picked (curated) profiles are
+    # kept first; otherwise the demo set would just be the alphabetically first SKUs.
+    catalog = load_catalog(settings.data.catalog_path)
+    curated = sorted(i for i, product in catalog.items() if product.curated and i in available)
+    selected = curated[:target]
     if len(selected) == target:
         return selected
 
@@ -209,24 +212,60 @@ def _inventory_frame(settings: Settings, sales: pd.DataFrame, demo_ids: list[str
     if params["item_id"].duplicated().any() or set(params["item_id"]) != set(expected_ids):
         raise ValueError("Inventory synchronisation failed: SKU coverage is not one-to-one.")
 
-    save_inventory_params(params, path)
+    # Merge into the CSV instead of overwriting it: loading a subset (e.g. the 12-item
+    # seed) must not drop the committed rows of SKUs that are not loaded right now.
+    on_disk = load_inventory_params(path) if path.exists() else pd.DataFrame()
+    if not on_disk.empty:
+        on_disk = on_disk[INVENTORY_PARAM_COLUMNS].copy()
+        on_disk["item_id"] = on_disk["item_id"].astype(str)
+        keep = on_disk[~on_disk["item_id"].isin(params["item_id"])]
+        save_inventory_params(pd.concat([keep, params], ignore_index=True), path)
+    else:
+        save_inventory_params(params, path)
     params["updated_at"] = str(utc_now())
     logger.info("inventory_params_synchronised", items=len(params), demo_items=len(demo_ids),
                 csv_path=str(path))
     return params
 
 
+def _shift(dates: pd.Series, days: int) -> pd.Series:
+    return (pd.to_datetime(dates) + pd.Timedelta(days=days)).dt.strftime("%Y-%m-%d")
+
+
+def shift_dates(days: int, calendar: pd.DataFrame, sales: pd.DataFrame, spells: pd.DataFrame,
+                holdout: pd.DataFrame) -> tuple[pd.DataFrame, ...]:
+    """Move every date forward by ``days`` (calendar, sales, price spells and holdout)."""
+    if not days:
+        return calendar, sales, spells, holdout
+    calendar = calendar.assign(date=_shift(calendar["date"], days))
+    sales = sales.assign(date=_shift(sales["date"], days))
+    if len(spells):
+        spells = spells.assign(start_date=_shift(spells["start_date"], days),
+                               end_date=_shift(spells["end_date"], days))
+    if len(holdout):
+        holdout = holdout.assign(date=_shift(holdout["date"], days))
+    return calendar, sales, spells, holdout
+
+
 def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: pd.DataFrame,
                  sales: pd.DataFrame, spells: pd.DataFrame, holdout: pd.DataFrame | None,
                  inventory: pd.DataFrame, settings: Settings, started: float) -> LoadReport:
-    """Replace every data table in one transaction and record load metadata."""
+    """Replace every data table in one transaction and record load metadata.
+
+    M5 dates are moved forward by ``data.date_shift_weeks`` (e.g. 522 weeks puts the
+    forecast date on 2026-05-24); synthetic data keeps its own dates.
+    """
     holdout = holdout if holdout is not None else pd.DataFrame(columns=["item_id", "date", "units"])
+    if source.startswith("m5"):
+        calendar, sales, spells, holdout = shift_dates(
+            settings.data.date_shift_weeks * 7, calendar, sales, spells, holdout)
     expected_items = set(items["item_id"].astype(str))
     inventory_items = set(inventory["item_id"].astype(str))
     if expected_items != inventory_items:
         missing = sorted(expected_items - inventory_items)
         extra = sorted(inventory_items - expected_items)
-        raise ValueError(f"Items/inventory are out of sync. Missing={missing[:10]}, extra={extra[:10]}")
+        raise ValueError(f"Items/inventory are out of sync. Missing={missing[:10]}, "
+                         f"extra={extra[:10]}")
 
     report = LoadReport(
         source=source, items=len(items),
@@ -241,7 +280,8 @@ def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: 
         clear_data_tables(conn)
         for name, frame in (("items", items), ("calendar", calendar),
                             ("daily_sales", sales[["item_id", "date", "units"]]),
-                            ("prices", spells), ("sales_holdout", holdout[["item_id", "date", "units"]]),
+                            ("prices", spells),
+                            ("sales_holdout", holdout[["item_id", "date", "units"]]),
                             ("inventory_positions", inventory)):
             frame.to_sql(name, conn, if_exists="append", index=False, chunksize=50_000)
         report.seconds = round(time.perf_counter() - started, 2)
@@ -251,7 +291,8 @@ def write_tables(engine: Engine, *, source: str, items: pd.DataFrame, calendar: 
             "first_sales_date": report.first_date or "", "last_sales_date": report.last_date or "",
             "load_report": json.dumps(report.to_dict()),
         }
-        conn.execute(meta.insert(), [{"key": key, "value": value} for key, value in entries.items()])
+        conn.execute(meta.insert(),
+                     [{"key": key, "value": value} for key, value in entries.items()])
     logger.info("database_loaded", **{key: value for key, value in report.to_dict().items()
                                       if key != "demo_items"})
     return report
@@ -352,10 +393,6 @@ def read_meta(engine: Engine) -> dict[str, str]:
     with engine.connect() as conn:
         return {row.key: row.value for row in conn.execute(select(meta))}
 
-
-def is_loaded(engine: Engine) -> bool:
-    """Whether the data tables have been populated."""
-    return bool(read_meta(engine).get("source"))
 
 
 def init_db(settings: Settings, source: InitSource = "auto", rebuild: bool = False,

@@ -13,6 +13,7 @@ from src.api.deps import get_services
 from src.api.schemas import DecisionRequest, Recommendation
 from src.orchestration.decisions import Decision
 from src.services import Services
+from src.services.decisions import DuplicateDecisionError
 
 router = APIRouter(tags=["decisions"])
 Svc = Annotated[Services, Depends(get_services)]
@@ -45,11 +46,14 @@ def purchase_order_draft(services: Svc, format: Literal["csv", "json"] = "csv"):
 def record_decision(body: DecisionRequest, services: Svc) -> Decision:
     """Record APPROVED / MODIFIED / REJECTED for a stored run.
 
-    Returns 400 with a plain-language message when the decision breaks a rule.
+    Returns 400 with a plain-language message when the decision breaks a rule, and
+    409 when the run already has a decision.
     """
     try:
         return services.decisions.record(body.run_id, body.decision, body.reason,
                                          final_qty=body.final_qty, reviewer=body.reviewer)
+    except DuplicateDecisionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None
 

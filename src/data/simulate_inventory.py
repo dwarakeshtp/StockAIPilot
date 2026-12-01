@@ -6,8 +6,10 @@ Generated values are therefore explicitly marked as simulated.
 from __future__ import annotations
 
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
+
 from src.logging.logger import get_logger
 
 logger = get_logger(__name__)
@@ -67,7 +69,8 @@ def simulate_inventory_params(sales: pd.DataFrame, seed: int = 42) -> pd.DataFra
     expected = set(frame["item_id"].astype(str).unique())
     actual = set(result["item_id"].astype(str))
     if expected != actual:
-        raise ValueError(f"Inventory simulation SKU mismatch. Missing={sorted(expected-actual)[:10]}")
+        missing = sorted(expected - actual)[:10]
+        raise ValueError(f"Inventory simulation SKU mismatch. Missing={missing}")
     logger.info("inventory_params_simulated", items=len(result), seed=seed)
     return result
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pandas as pd
 import plotly.graph_objects as go
 
-from dashboard.components.formatting import PLOT_COLORS
+from dashboard.components.formatting import PLOT_COLORS, model_label
 from src.agents.schemas import AgentTraceEntry, PipelineResult
 
 _LAYOUT = {"margin": {"l": 10, "r": 10, "t": 40, "b": 10}, "hovermode": "x unified",
@@ -55,14 +55,14 @@ def forecast_figure(
         fill="toself", fillcolor=PLOT_COLORS["band"], line={"width": 0},
         name="80% interval", hoverinfo="skip"))
     selected = result.forecast.model_used
-    fig.add_trace(go.Scatter(x=fc["date"], y=fc["yhat"], name=f"Forecast ({selected})",
+    fig.add_trace(go.Scatter(x=fc["date"], y=fc["yhat"], name=f"Forecast ({model_label(selected)})",
                              mode="lines+markers",
                              line={"color": PLOT_COLORS.get(selected, "#0071CE"), "width": 3}))
     for model in show_models:
         if model == selected or model not in result.forecast.model_forecasts:
             continue
         mf = pd.DataFrame([p.model_dump() for p in result.forecast.model_forecasts[model]])
-        fig.add_trace(go.Scatter(x=mf["date"], y=mf["yhat"], name=model,
+        fig.add_trace(go.Scatter(x=mf["date"], y=mf["yhat"], name=model_label(model),
                                  line={"color": PLOT_COLORS.get(model), "dash": "dot"}))
     if actuals is not None and not actuals.empty:
         window = actuals[actuals["date"] <= pd.Timestamp(fc["date"].max())]
@@ -90,7 +90,7 @@ def backtest_figure(result: PipelineResult) -> go.Figure:
     fig.add_trace(go.Scatter(x=bt["date"], y=bt["yhat"], name="Predicted",
                              line={"color": PLOT_COLORS.get(result.forecast.model_used,
                                                             "#0071CE")}))
-    fig.update_layout(title=f"Rolling-origin backtest ({result.forecast.model_used})",
+    fig.update_layout(title=f"Rolling-origin backtest ({model_label(result.forecast.model_used)})",
                       **_LAYOUT)
     return fig
 
@@ -117,26 +117,54 @@ def anomaly_figure(history: pd.DataFrame, result: PipelineResult, days: int = 12
 
 
 def confidence_gauge(score: float) -> go.Figure:
-    """Gauge of the 0-100 confidence score with risk bands."""
+    """Gauge of the 0-100 confidence score: coloured bar, soft risk bands, band label."""
+    bands = [(0, 45, "Low", "#dc454f", "#fdecee"),
+             (45, 70, "Moderate", "#c57b13", "#fdf3e3"),
+             (70, 100, "High", "#159b62", "#e6f6ee")]
+    label, color = next((name, c) for lo, hi, name, c, _ in bands if score < hi or hi == 100)
     fig = go.Figure(go.Indicator(
-        mode="gauge+number", value=score, number={"suffix": "/100"},
-        gauge={"axis": {"range": [0, 100]}, "bar": {"color": "#333"},
-               "steps": [{"range": [0, 45], "color": "#F8D0CC"},
-                         {"range": [45, 70], "color": "#FCE6C3"},
-                         {"range": [70, 100], "color": "#CDEBD3"}]}))
-    fig.update_layout(height=230, margin={"l": 20, "r": 20, "t": 30, "b": 10},
-                      title="Forecast confidence")
+        mode="gauge+number", value=score, domain={"x": [0, 1], "y": [0.12, 1]},
+        number={"suffix": "<span style='font-size:.45em;color:#8491a3'> /100</span>",
+                "valueformat": ".0f", "font": {"size": 46, "color": "#111c31",
+                                               "family": "Inter, Arial"}},
+        gauge={
+            "shape": "angular",
+            "axis": {"range": [0, 100], "tickvals": [0, 45, 70, 100], "tickwidth": 0,
+                     "ticklen": 0, "tickfont": {"size": 11, "color": "#8491a3"}},
+            "bar": {"color": color, "thickness": 0.42},
+            "bgcolor": "#f1f4f9", "borderwidth": 0,
+            "steps": [{"range": [lo, hi], "color": tint} for lo, hi, _, _, tint in bands],
+            "threshold": {"line": {"color": color, "width": 3}, "thickness": 0.9,
+                          "value": score},
+        }))
+    fig.add_annotation(
+        x=0.5, y=0.02, xref="paper", yref="paper", showarrow=False,
+        text=f"<b>{label} confidence</b>", font={"size": 13, "color": color},
+        bgcolor="rgba(255,255,255,0)",
+    )
+    fig.update_layout(height=250, margin={"l": 28, "r": 28, "t": 18, "b": 8},
+                      paper_bgcolor="rgba(0,0,0,0)", font={"family": "Inter, Arial"})
     return fig
 
 
+COMPONENT_LABELS = {"accuracy": "Backtest accuracy", "precision": "Interval precision",
+                    "agreement": "Model agreement", "data_quality": "Data quality"}
+
+
 def components_figure(components: dict[str, float]) -> go.Figure:
-    """Horizontal bar chart of confidence components."""
-    fig = go.Figure(go.Bar(x=list(components.values()), y=list(components.keys()),
-                           orientation="h", marker_color="#0071CE",
-                           text=[f"{v:.2f}" for v in components.values()],
-                           textposition="auto"))
-    fig.update_layout(title="Confidence components (0-1)", xaxis={"range": [0, 1]}, height=230,
-                      margin={"l": 10, "r": 10, "t": 40, "b": 10})
+    """Confidence components (0-1) as bars coloured green / amber / red by strength."""
+    items = sorted(components.items(), key=lambda kv: kv[1])
+    labels = [COMPONENT_LABELS.get(k, k.replace("_", " ").title()) for k, _ in items]
+    values = [v for _, v in items]
+    colors = ["#159b62" if v >= 0.7 else "#c57b13" if v >= 0.45 else "#dc454f" for v in values]
+    fig = go.Figure(go.Bar(x=values, y=labels, orientation="h", marker_color=colors,
+                           text=[f"{v:.0%}" for v in values], textposition="outside",
+                           cliponaxis=False, hovertemplate="%{y}: %{x:.0%}<extra></extra>"))
+    fig.update_layout(title="What drives the confidence score", height=240,
+                      xaxis={"range": [0, 1.12], "tickformat": ".0%", "showgrid": True,
+                             "gridcolor": "#eef2f7"},
+                      yaxis={"automargin": True}, plot_bgcolor="rgba(0,0,0,0)",
+                      paper_bgcolor="rgba(0,0,0,0)", margin={"l": 10, "r": 30, "t": 40, "b": 10})
     return fig
 
 
@@ -164,22 +192,55 @@ def inventory_projection_figure(result: PipelineResult) -> go.Figure:
     return fig
 
 
+# One colour per agent, shared by the trace page's flow strip and timeline.
+AGENT_STYLES: dict[str, tuple[str, str]] = {
+    "data_pipeline": ("Data preparation", "#94a3b8"),
+    "forecast_agent": ("Forecast Agent", "#286ff0"),
+    "risk_agent": ("Risk Agent", "#8b5cf6"),
+    "inventory_agent": ("Inventory Agent", "#0b9b78"),
+    "critic_agent": ("Critic Agent", "#d97706"),
+}
+
+
+def format_duration(ms: float) -> str:
+    """``67 ms`` below one second, ``11.1 s`` above."""
+    return f"{ms:,.0f} ms" if ms < 1000 else f"{ms / 1000:,.1f} s"
+
+
+def _share(fraction: float) -> str:
+    return "<1%" if fraction < 0.005 else f"{fraction:.0%}"
+
+
 def trace_timeline_figure(trace: list[AgentTraceEntry]) -> go.Figure:
-    """Gantt-style timeline of graph nodes."""
+    """Where the time went: one bar per step, coloured by agent, labelled with its duration.
+
+    Bars show each step's own duration (not a Gantt offset), so quick steps stay visible
+    next to slow model fitting or LLM calls.
+    """
     if not trace:
         return go.Figure()
-    t0 = trace[0].started_at
-    colors = {"data_pipeline": "#9E9E9E", "forecast_agent": "#0071CE", "risk_agent": "#E07B00",
-              "inventory_agent": "#2CA02C", "critic_agent": "#7B3FBF"}
+    total = sum(e.duration_ms for e in trace) or 1.0
+    labels = [f"{e.step}. {e.node.replace('_', ' ').title()}" for e in trace]
     fig = go.Figure()
-    for entry in trace:
-        start = (entry.started_at - t0).total_seconds() * 1000
+    seen: set[str] = set()
+    for entry, label in zip(trace, labels, strict=True):
+        name, color = AGENT_STYLES.get(entry.agent, (entry.agent, "#64748b"))
         fig.add_trace(go.Bar(
-            y=[f"{entry.step}. {entry.node}"], x=[max(entry.duration_ms, 1)], base=[start],
-            orientation="h", marker_color=colors.get(entry.agent, "#555"), showlegend=False,
-            hovertemplate=f"{entry.agent}<br>{entry.duration_ms:.0f} ms<extra></extra>"))
-    fig.update_layout(title="Execution timeline (ms)", yaxis={"autorange": "reversed"},
-                      height=80 + 32 * len(trace), margin={"l": 10, "r": 10, "t": 40, "b": 10})
+            y=[label], x=[entry.duration_ms / 1000], orientation="h", marker_color=color,
+            name=name, legendgroup=name, showlegend=name not in seen,
+            text=[f"{format_duration(entry.duration_ms)} · {_share(entry.duration_ms / total)}"],
+            textposition="outside", cliponaxis=False,
+            hovertemplate=(f"{label}<br>{name}<br>{format_duration(entry.duration_ms)}"
+                           + (f"<br>LLM: {entry.llm_provider}" if entry.llm_provider else "")
+                           + "<extra></extra>")))
+        seen.add(name)
+    longest = max(e.duration_ms for e in trace) / 1000
+    fig.update_layout(
+        title="Where the time goes", barmode="overlay", height=110 + 34 * len(trace),
+        xaxis={"title": "seconds", "range": [0, longest * 1.25 or 1], "gridcolor": "#eef2f7"},
+        yaxis={"autorange": "reversed", "categoryorder": "array", "categoryarray": labels},
+        legend={"orientation": "h", "y": -0.22}, plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)", margin={"l": 10, "r": 30, "t": 40, "b": 10})
     return fig
 
 
@@ -188,7 +249,7 @@ def metrics_comparison_figure(frame: pd.DataFrame, metric: str) -> go.Figure:
     fig = go.Figure()
     for model in frame["model"].unique():
         sub = frame[frame["model"] == model]
-        fig.add_trace(go.Bar(x=sub["item_id"], y=sub[metric], name=model,
+        fig.add_trace(go.Bar(x=sub["item_id"], y=sub[metric], name=model_label(model),
                              marker_color=PLOT_COLORS.get(model)))
     fig.update_layout(barmode="group", title=f"Backtest {metric.upper()} by item and model",
                       **_LAYOUT)

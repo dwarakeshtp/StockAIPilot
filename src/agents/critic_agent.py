@@ -7,6 +7,7 @@ from typing import Any
 
 from src.agents.base_agent import BaseAgent
 from src.agents.forecast_agent import ForecastAgent
+from src.agents.grounding import check_decision_consistency
 from src.agents.inventory_agent import InventoryAgent
 from src.agents.llm_client import LLMClient
 from src.agents.narration import EXPLANATION, write_up
@@ -234,10 +235,17 @@ class CriticAgent(BaseAgent):
             result = write_up(self.llm, facts, specs)
             for section in pending:
                 outputs[section].narrative = result.sections.get(section)
-            if EXPLANATION in result.sections:
+            problems = (check_decision_consistency(result.sections[EXPLANATION],
+                                                   inventory.action.value, inventory.reorder_qty)
+                        if EXPLANATION in result.sections else [])
+            if EXPLANATION in result.sections and not problems:
                 explanation = result.sections[EXPLANATION]
                 self.last_llm_provider = result.provider
                 source = f"llm:{result.provider}"
+            elif problems:
+                grounded = False
+                fallback_reason = ("LLM explanation rejected because it "
+                                   + " and ".join(problems) + "; template used.")
             elif EXPLANATION in result.rejected:
                 grounded, ungrounded = False, result.rejected[EXPLANATION]
                 fallback_reason = (

@@ -61,6 +61,7 @@ def rolling_origin_backtest(
     for fold, k in enumerate(range(folds, 0, -1), start=1):
         cutoff = n - k * horizon
         train, test = data.iloc[:cutoff], data.iloc[cutoff : cutoff + horizon]
+        test = _known_regressors(train, test, regressors)
         model = factory()
         name = name or model.name
         pred = model.fit(train).predict(test[["date", *regressors]])
@@ -73,6 +74,21 @@ def rolling_origin_backtest(
         predictions=predictions,
         metrics=compute_metrics(predictions["actual"], predictions["yhat"]),
     )
+
+
+def _known_regressors(train: pd.DataFrame, test: pd.DataFrame,
+                      regressors: Sequence[str]) -> pd.DataFrame:
+    """Replace the test fold's real prices with what was known at the cutoff.
+
+    A real forecast cannot see next week's prices, so (like ``build_future_frame``)
+    the last observed price is carried forward and compared with its trailing
+    28-day average. Calendar regressors (events, SNAP) are known in advance.
+    """
+    if "price_ratio" not in regressors or "sell_price" not in train.columns or train.empty:
+        return test
+    last = float(train["sell_price"].iloc[-1])
+    ref = float(train["sell_price"].tail(28).mean())
+    return test.assign(price_ratio=last / ref if ref else 1.0)
 
 
 def ensemble_backtest(results: Sequence[BacktestResult], name: str = "ensemble") -> BacktestResult:

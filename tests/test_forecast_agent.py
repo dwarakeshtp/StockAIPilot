@@ -48,7 +48,8 @@ def test_is_plausible_rejects_exploding_forecast() -> None:
 
 
 def test_forecast_agent_revision_uses_cache(settings, inputs) -> None:
-    agent = ForecastAgent(settings)
+    lenient = settings.forecast.model_copy(update={"revision_tolerance": 100.0})
+    agent = ForecastAgent(settings.model_copy(update={"forecast": lenient}))
     first = agent.run(*inputs)
     revision = RevisionRequest(hint=RevisionHint.USE_ENSEMBLE, reason="test",
                                previous_model=first.model_used)
@@ -60,3 +61,32 @@ def test_forecast_agent_revision_uses_cache(settings, inputs) -> None:
     alt = agent.run(*inputs, revision=RevisionRequest(
         hint=RevisionHint.USE_ALTERNATIVE_MODEL, reason="test", previous_model=first.model_used))
     assert alt.model_used != first.model_used
+
+
+def _fake_run(**mae: float):
+    from types import SimpleNamespace
+
+    from src.agents.forecast_agent import _ModelRun
+
+    run = _ModelRun()
+    run.backtests = {m: SimpleNamespace(metrics=SimpleNamespace(mae=v)) for m, v in mae.items()}
+    return run
+
+
+def test_ensemble_revision_declined_when_it_backtests_worse(settings) -> None:
+    agent = ForecastAgent(settings)
+    run = _fake_run(seasonal_naive=12.0, arima=10.0, prophet=11.0, ensemble=10.6)
+    request = RevisionRequest(hint=RevisionHint.USE_ENSEMBLE, reason="disagree",
+                              previous_model="arima")
+    model, notes, declined = agent._select(run, request)
+    assert (model, declined) == ("arima", True)
+    assert "declined" in notes[-1]
+
+
+def test_ensemble_revision_accepted_within_tolerance(settings) -> None:
+    agent = ForecastAgent(settings)
+    run = _fake_run(seasonal_naive=12.0, arima=10.0, prophet=11.0, ensemble=10.3)
+    request = RevisionRequest(hint=RevisionHint.USE_ENSEMBLE, reason="disagree",
+                              previous_model="arima")
+    model, _, declined = agent._select(run, request)
+    assert (model, declined) == ("ensemble", False)

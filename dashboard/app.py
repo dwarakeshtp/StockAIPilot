@@ -11,7 +11,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 os.environ.setdefault("MPLCONFIGDIR", str(Path("/tmp") / "mpl"))
 
-import streamlit as st
+import streamlit as st  # noqa: E402 - after the sys.path setup above
+
+from dashboard.components.cards import CARD_CSS  # noqa: E402
 
 BRAND_ICON_PATH = ROOT / "dashboard" / "assets" / "stockpilot_ai_icon.png"
 BRAND_ICON_DATA = base64.b64encode(BRAND_ICON_PATH.read_bytes()).decode("ascii")
@@ -177,8 +179,25 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 [data-testid="stVerticalBlockBorderWrapper"]>div{background:#fff;border-color:var(--sp-border)!important;border-radius:15px!important;}
 [data-testid="stDataFrame"]{border:1px solid var(--sp-border);border-radius:11px;overflow:hidden;}
 .stButton button,.stDownloadButton button,[data-testid="stFormSubmitButton"] button{border-radius:9px;font-weight:650;}
-.stButton button[kind="primary"],[data-testid="stFormSubmitButton"] button[kind="primary"]{background:var(--sp-blue);border-color:var(--sp-blue);}
-[data-testid="stTabs"] button[aria-selected="true"]{color:var(--sp-blue);border-bottom-color:var(--sp-blue);}
+/* Long labels wrap instead of being cut off with an ellipsis (e.g. narrow Copilot panel). */
+.stButton button p{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3;}
+button:is([kind="primary"],[kind="primaryFormSubmit"]){background:var(--sp-blue)!important;border-color:var(--sp-blue)!important;color:#fff!important;box-shadow:0 3px 10px rgba(40,111,240,.25);}
+button:is([kind="primary"],[kind="primaryFormSubmit"]) p{color:#fff!important;font-weight:750;}
+button:is([kind="primary"],[kind="primaryFormSubmit"]):is(:hover,:focus,:active){background:#1d5bd0!important;border-color:#1d5bd0!important;color:#fff!important;}
+button:is([kind="primary"],[kind="primaryFormSubmit"]):disabled{background:#e8eef8!important;border-color:#c9d6ea!important;box-shadow:none;}
+button:is([kind="primary"],[kind="primaryFormSubmit"]):disabled p{color:#5b6f8a!important;}
+button:is([kind="secondary"],[kind="secondaryFormSubmit"]) p{color:var(--sp-ink)!important;}
+[data-testid="stSidebar"] .stButton button p{color:#eef4fb!important;}
+/* Tabs as a pill segmented control (Streamlit 1.67 react-aria tabs) */
+[data-testid="stTabs"] [role="tablist"]{gap:4px;background:#fff;border:1px solid var(--sp-border)!important;border-radius:13px;padding:5px;width:fit-content;max-width:100%;box-shadow:0 3px 12px rgba(18,40,75,.05);margin-bottom:.6rem;}
+[data-testid="stTabs"] [role="tablist"]::before,[data-testid="stTabs"] [role="tablist"]::after,[data-testid="stTabs"] .react-aria-SelectionIndicator{display:none!important;}
+[data-testid="stTabs"] [data-testid="stTab"]{height:auto;padding:8px 18px;border-radius:9px;background:transparent;border:0!important;cursor:pointer;transition:background .15s,box-shadow .15s;}
+[data-testid="stTabs"] [data-testid="stTab"] p{color:var(--sp-muted);font-weight:650;font-size:.9rem;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover{background:#f1f5fc;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover p{color:var(--sp-ink);}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"]{background:var(--sp-blue);box-shadow:0 3px 10px rgba(40,111,240,.25);}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"]:hover{background:#1d5bd0;}
+[data-testid="stTabs"] [data-testid="stTab"][aria-selected="true"] p{color:#fff!important;font-weight:750;}
 [data-testid="stAlert"]{border-radius:12px;}
 
 /* StockPilot AI brand lockup */
@@ -221,19 +240,19 @@ p,label,[data-testid="stCaptionContainer"]{color:var(--sp-muted);}
 @media(max-width:950px){[data-testid="stMainBlockContainer"]{padding:.75rem}.sp-title{font-size:1.45rem}}
 </style>
 """, unsafe_allow_html=True)
+st.markdown(f"<style>{CARD_CSS}</style>", unsafe_allow_html=True)
 
+# Three planner screens (Home inbox -> Review -> Item analysis) plus supporting pages.
 home = st.Page("views/overview.py", title="Home", icon=":material/dashboard:", default=True)
-orchestrate = st.Page("views/orchestrate.py", title="Orchestrate", icon=":material/account_tree:")
-settings = st.Page("views/settings.py", title="AI Settings", icon=":material/psychology:")
-metrics = st.Page("views/metrics.py", title="Insights", icon=":material/analytics:")
-forecast = st.Page("views/forecast.py", title="Forecast", icon=":material/insights:")
-risk = st.Page("views/risk.py", title="Risk Analysis", icon=":material/shield:")
-inventory = st.Page("views/inventory.py", title="Inventory Planning", icon=":material/inventory_2:")
 critic = st.Page("views/critic.py", title="Review & Approval", icon=":material/verified_user:")
+analysis = st.Page("views/analysis.py", title="Item Analysis", icon=":material/insights:")
 trace = st.Page("views/trace.py", title="Execution Trace", icon=":material/schema:")
+orchestrate = st.Page("views/orchestrate.py", title="Orchestrate", icon=":material/account_tree:")
+metrics = st.Page("views/metrics.py", title="Insights", icon=":material/analytics:")
+settings = st.Page("views/settings.py", title="AI Settings", icon=":material/psychology:")
 
 navigation = st.navigation(
-    [home, orchestrate, settings, metrics, forecast, risk, inventory, critic, trace],
+    [home, critic, analysis, trace, orchestrate, metrics, settings],
     position="hidden",
 )
 
@@ -253,16 +272,13 @@ with st.sidebar:
     <div class="sp-nav-label">WORKSPACE</div>
     """, unsafe_allow_html=True)
     st.page_link(home, label="Home", icon=":material/dashboard:")
-    st.page_link(orchestrate, label="Orchestrate", icon=":material/account_tree:")
-    st.page_link(settings, label="AI Settings", icon=":material/psychology:")
-    st.page_link(metrics, label="Insights", icon=":material/analytics:")
+    st.page_link(critic, label="Review & Approval", icon=":material/verified_user:")
+    st.page_link(analysis, label="Item Analysis", icon=":material/insights:")
+    st.page_link(trace, label="Execution Trace", icon=":material/schema:")
     st.divider()
-    with st.expander("AI Agent Directory", icon=":material/neurology:", expanded=False):
-        st.page_link(forecast, label="Forecast", icon=":material/insights:")
-        st.page_link(risk, label="Risk Analysis", icon=":material/shield:")
-        st.page_link(inventory, label="Inventory Planning", icon=":material/inventory_2:")
-        st.page_link(critic, label="Review & Approval", icon=":material/verified_user:")
-        st.page_link(trace, label="Execution Trace", icon=":material/schema:")
+    st.page_link(orchestrate, label="Orchestrate", icon=":material/account_tree:")
+    st.page_link(metrics, label="Insights", icon=":material/analytics:")
+    st.page_link(settings, label="AI Settings", icon=":material/psychology:")
     st.markdown(
         '<div class="sp-sidebar-note">Demand &amp; inventory intelligence<br>'
         'AI-driven forecasting and replenishment</div>',

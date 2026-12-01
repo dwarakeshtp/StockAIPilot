@@ -37,6 +37,9 @@ class DataSettings(BaseModel):
     item_ids: list[str] = Field(default_factory=list)
     allow_synthetic_fallback: bool = True
     random_seed: int = 42
+    # Whole weeks added to every M5 date when loading the database (0 = original
+    # 2011-2016 dates). Whole weeks keep weekdays, weekly patterns and SNAP days intact.
+    date_shift_weeks: int = Field(default=0, ge=0)
 
     @property
     def catalog_path(self) -> Path:
@@ -73,6 +76,9 @@ class ForecastSettings(BaseModel):
     arima_seasonal_order: tuple[int, int, int] = (1, 0, 1)
     prophet_uncertainty_samples: int = 300
     selection_metric: Literal["mae", "rmse", "wape"] = "mae"
+    # A Critic request to switch to the ensemble is declined when the ensemble's
+    # backtest metric is more than this fraction worse than the current model's.
+    revision_tolerance: float = Field(default=0.05, ge=0.0)
 
 
 class RiskWeights(BaseModel):
@@ -165,19 +171,9 @@ class OutputSettings(BaseModel):
         return self.root / "logs"
 
     @property
-    def runs_dir(self) -> Path:
-        """Directory holding serialised pipeline results."""
-        return self.root / "runs"
-
-    @property
     def evaluation_dir(self) -> Path:
         """Directory holding evaluation artefacts."""
         return self.root / "evaluation"
-
-    @property
-    def decisions_file(self) -> Path:
-        """JSONL file with human approval decisions."""
-        return self.root / "decisions.jsonl"
 
 
 SQLITE_PREFIX = "sqlite:///"
@@ -221,7 +217,7 @@ class ApiSettings(BaseModel):
 
     host: str = "127.0.0.1"
     port: int = 8000
-    base_url: str = "http://localhost:8000"
+    base_url: str = "http://127.0.0.1:8000"
 
 
 class Settings(BaseModel):
@@ -261,7 +257,6 @@ class Settings(BaseModel):
         for path in (
             self.outputs.traces_dir,
             self.outputs.logs_dir,
-            self.outputs.runs_dir,
             self.outputs.evaluation_dir,
         ):
             path.mkdir(parents=True, exist_ok=True)

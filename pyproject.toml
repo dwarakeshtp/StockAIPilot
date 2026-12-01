@@ -22,5 +22,12 @@ extend-exclude = ["notebooks"]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# Streamlit pages embed HTML/CSS template strings; splitting them hurts readability.
+# Every other rule still applies to the dashboard.
+"dashboard/app.py" = ["E501"]
+"dashboard/views/*.py" = ["E501"]
+"dashboard/sections/*.py" = ["E501"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["src", "dashboard"]

@@ -9,6 +9,7 @@ data:
   store_id: CA_1
   state_id: CA
   category: FOODS
+  # Demo items: the 12 curated catalogue profiles first, then a demand-profile mix.
   n_items: 20
   history_days: 730
   # Leave empty to auto-select a volume mix of items from the category.
@@ -16,6 +17,9 @@ data:
   # Use a synthetic M5-shaped dataset if the processed M5 subset is missing.
   allow_synthetic_fallback: true
   random_seed: 42
+  # Move M5's 2011-2016 dates forward by whole weeks (weekdays stay correct).
+  # 522 weeks: history ends 2026-05-24 and the forecast covers 25-31 May 2026.
+  date_shift_weeks: 522
 
 forecast:
   horizon: 7
@@ -30,6 +34,8 @@ forecast:
   arima_seasonal_order: [1, 0, 1]
   prophet_uncertainty_samples: 300
   selection_metric: mae
+  # Critic ensemble requests are declined if the ensemble backtests >5% worse.
+  revision_tolerance: 0.05
 
 risk:
   lookback_days: 90
@@ -89,7 +95,7 @@ database:
   url: sqlite:///data/db/stockpilot.db
   # Load the M5 CSVs into the database when the API starts and the DB is empty.
   init_on_startup: true
-  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 20-item seed.
+  # auto = raw M5 CSVs if present (whole CA_1 FOODS category), else the committed 12-item seed.
   init_source: auto
 
 # Speed-ups that never change results. Override max_workers with STOCKPILOT_MAX_WORKERS.
@@ -105,4 +111,6 @@ performance:
 api:
   host: 127.0.0.1
   port: 8000
-  base_url: http://localhost:8000
+  # 127.0.0.1, not localhost: on Windows "localhost" tries IPv6 first and every new
+  # connection to the IPv4-only API then waits about 2 seconds.
+  base_url: http://127.0.0.1:8000

@@ -16,6 +16,14 @@ from src.utils.io import to_jsonable, write_json
 
 logger = get_logger(__name__)
 
+class NodeFailedError(RuntimeError):
+    """A graph node raised; carries the ``error`` trace entry of the failed step."""
+
+    def __init__(self, message: str, entry: AgentTraceEntry) -> None:
+        super().__init__(message)
+        self.entry = entry
+
+
 NodeFn = Callable[[dict[str, Any]], dict[str, Any]]
 Summariser = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -56,7 +64,12 @@ def traced_node(
             update = fn(state)
         except Exception as exc:
             logger.exception("node_failed", node=node, item_id=state.get("item_id"))
-            raise RuntimeError(f"Node '{node}' failed: {exc}") from exc
+            failed = AgentTraceEntry(
+                step=step, node=node, agent=agent, started_at=started, finished_at=utc_now(),
+                duration_ms=round((time.perf_counter() - t0) * 1000, 1), status="error",
+                input_summary=input_summary, error=f"{type(exc).__name__}: {exc}"[:500],
+            )
+            raise NodeFailedError(f"Node '{node}' failed: {exc}", failed) from exc
         duration = (time.perf_counter() - t0) * 1000
         produced = next((v for v in update.values() if isinstance(v, BaseModel)), None)
         reasoning = list(getattr(produced, "reasoning", []) or [])
@@ -95,3 +108,19 @@ def save_trace(result: PipelineResult, traces_dir: Path) -> Path:
         "steps": result.trace,
     }
     return write_json(traces_dir / f"{result.run_id}.json", payload)
+
+
+def save_failed_trace(run_id: str, item_id: str, steps: list[AgentTraceEntry],
+                      error: str, traces_dir: Path,
+                      overrides: dict[str, float] | None = None) -> Path:
+    """Persist the partial trace of a run that failed, ending with the failed step."""
+    payload = {
+        "run_id": run_id,
+        "item_id": item_id,
+        "created_at": utc_now(),
+        "status": "error",
+        "error": error,
+        "overrides": overrides or {},
+        "steps": steps,
+    }
+    return write_json(traces_dir / f"{run_id}.json", payload)

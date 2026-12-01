@@ -141,7 +141,7 @@ def test_llm_not_called_when_revision_needed(settings) -> None:
 
 def test_default_rules_unique_ids() -> None:
     ids = [r.rule_id for r in default_rules()]
-    assert len(ids) == len(set(ids)) == 13
+    assert len(ids) == len(set(ids)) == 14
 
 
 def test_issues_sorted_by_severity(settings) -> None:
@@ -149,3 +149,35 @@ def test_issues_sorted_by_severity(settings) -> None:
                   revision_count=1)
     order = [i.severity for i in out.issues]
     assert order == sorted(order, key=["CRITICAL", "WARNING", "INFO"].index)
+
+
+def test_llm_explanation_with_wrong_action_is_rejected(settings) -> None:
+    out, inventory = _run(settings, params=make_params(on_hand=0),
+                          llm=FakeLLM("Hold this item; stock covers demand. Requires approval."))
+    assert inventory.reorder_qty > 0
+    assert out.explanation_source == "template"
+    assert not out.grounding_passed
+    assert any("recommended action" in step for step in out.reasoning)
+
+
+def test_decision_consistency_check() -> None:
+    from src.agents.grounding import check_decision_consistency
+
+    assert check_decision_consistency("Reorder 1,200 units now.", "REORDER", 1200) == []
+    assert check_decision_consistency("HOLD - no new order needed.", "HOLD", 0) == []
+    problems = check_decision_consistency("Reorder about 1,000 units.", "REORDER", 1200)
+    assert problems == ["does not state the order quantity 1200"]
+    assert check_decision_consistency("Expedite 40 units.", "HOLD", 0)
+
+
+def test_no_backtest_data_escalates_and_inventory_survives(settings) -> None:
+    from src.agents.schemas import ForecastMetrics
+
+    forecast = make_forecast(mean=9.0)
+    empty = ForecastMetrics(mae=float("nan"), rmse=float("nan"), mape=None, wape=None, n=0)
+    forecast = forecast.model_copy(update={"selected_metrics": empty})
+    out, inventory = _run(settings, forecast=forecast)
+    assert inventory.demand_std == 3.0  # sqrt(9): Poisson fallback, not NaN
+    assert 0.0 <= inventory.stockout_probability <= 1.0
+    assert any(i.rule == "no_backtest_data" for i in out.issues)
+    assert out.verdict == Verdict.NEEDS_HUMAN_REVIEW

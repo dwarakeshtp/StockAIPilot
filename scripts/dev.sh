@@ -5,11 +5,16 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-PYTHON="${PYTHON:-.venv/bin/python}"
-[ -x "$PYTHON" ] || PYTHON=python
+# The virtualenv interpreter lives in .venv/bin on macOS/Linux and .venv/Scripts on Windows.
+if [ -z "${PYTHON:-}" ]; then
+  for candidate in .venv/bin/python .venv/Scripts/python.exe; do
+    [ -x "$candidate" ] && PYTHON="$candidate" && break
+  done
+fi
+PYTHON="${PYTHON:-python}"
 API_PORT="${API_PORT:-8000}"
 UI_PORT="${UI_PORT:-8501}"
-export STOCKPILOT_API_URL="${STOCKPILOT_API_URL:-http://localhost:${API_PORT}}"
+export STOCKPILOT_API_URL="${STOCKPILOT_API_URL:-http://127.0.0.1:${API_PORT}}"
 export MPLCONFIGDIR="${MPLCONFIGDIR:-/tmp/mpl}"
 
 "$PYTHON" -m uvicorn src.api.main:app --host 127.0.0.1 --port "$API_PORT" &

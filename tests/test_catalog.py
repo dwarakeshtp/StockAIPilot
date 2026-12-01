@@ -16,12 +16,17 @@ from tests.factories import make_forecast, make_params, make_quality, make_risk
 CATALOG = Path(__file__).resolve().parents[1] / "data" / "reference" / "product_catalog.csv"
 
 
-def test_catalog_covers_processed_items_without_digits() -> None:
+def test_catalog_covers_category_with_unique_clean_names() -> None:
     catalog = load_catalog(CATALOG)
-    assert len(catalog) == 12
+    assert len(catalog) >= 1437  # the whole CA_1 FOODS category
+    names = [p.name for p in catalog.values()]
+    assert len(set(names)) == len(names)
     for product in catalog.values():
         assert product.name and product.department != "Unknown"
         assert not re.search(r"\d", product.name), product.name
+        assert "Fresh Fresh" not in product.name, product.name
+        if not product.perishable:
+            assert not product.name.startswith("Fresh "), product.name
     assert catalog["FOODS_3_090"].label == "Bananas (FOODS_3_090)"
 
 

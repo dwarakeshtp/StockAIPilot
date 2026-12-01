@@ -32,3 +32,16 @@ def test_demo_selection_returns_target_count(tmp_path):
     assert len(selected) == 100
     assert len(set(selected)) == 100
     assert set(selected).issubset(set(item_ids))
+
+
+def test_curated_catalogue_items_are_chosen_first():
+    from src.config.settings import load_settings
+
+    base = load_settings(load_env=False)
+    settings = base.model_copy(update={"data": base.data.model_copy(
+        update={"n_items": 14, "item_ids": []})})
+    available = [f"FOODS_{d}_{i:03d}" for d in (1, 2, 3) for i in range(1, 800)]
+    selected = choose_demo_items(settings, available)
+    assert len(selected) == 14
+    for curated in ("FOODS_3_090", "FOODS_3_252", "FOODS_3_586"):  # Bananas, Eggs, Tomatoes
+        assert curated in selected

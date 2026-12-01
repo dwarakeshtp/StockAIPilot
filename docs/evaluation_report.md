@@ -1,115 +1,83 @@
 # Evaluation Report
 
-_Generated 2026-11-28 14:04:04 UTC from data source `sqlite:m5_processed` (12 items). Regenerate with `python scripts/run_evaluation.py`._
+_Generated 2026-11-30 23:37:26 IST on 20 products. Regenerate with `python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._
 
-## 1. Forecast accuracy on unseen data
+## 1. Forecast accuracy
 
-Each model's 7-day forecast is compared with real M5 sales after the forecast origin. MAPE uses non-zero actuals; WAPE = sum|error| / sum(actual).
+Forecasts are scored against real sales the system never saw. MAE = average error in units per day (lower is better); WAPE = total error / total sales. `agent_selected` is the model the Forecast Agent chose.
+
+### 1a. Rolling hold-out (headline)
+
+The agents are re-run at 4 weekly forecast dates (2026-04-26, 2026-05-03, 2026-05-10, 2026-05-17) using only the history before each date (20 products x 4 dates = 80 cases).
 
 |  | mae | rmse | mape | wape | n |
 |---|---|---|---|---|---|
-| agent_selected | 8.572 | 14.600 | 1.094 | 0.358 | 84 |
-| ensemble | 8.622 | 13.968 | 1.064 | 0.360 | 84 |
-| prophet | 8.772 | 14.123 | 1.008 | 0.367 | 84 |
-| arima | 9.078 | 14.876 | 1.144 | 0.380 | 84 |
-| seasonal_naive | 10.167 | 18.285 | 0.939 | 0.425 | 84 |
+| ensemble | 6.489 | 9.199 | 0.470 | 0.285 | 560 |
+| arima | 6.508 | 9.376 | 0.450 | 0.286 | 560 |
+| agent_selected | 6.657 | 9.516 | 0.483 | 0.292 | 560 |
+| prophet | 7.238 | 10.000 | 0.525 | 0.318 | 560 |
+| seasonal_naive | 7.991 | 11.273 | 0.570 | 0.351 | 560 |
 
-Lowest MAE: **agent_selected**. `agent_selected` is the model chosen by the Forecast Agent (after any Critic revision).
+**Win rate of the agent-selected model vs seasonal-naive: 66%** (53 of 80 cases).
 
-Per item (agent-selected model):
-
-| item_id | actual_7d | forecast_7d | mae | wape |
+| origin | items | mae_selected | mae_naive | win_rate |
 |---|---|---|---|---|
-| FOODS_3_064 | 195.00 | 192.60 | 4.88 | 0.17 |
-| FOODS_3_090 | 387.00 | 323.90 | 20.65 | 0.37 |
-| FOODS_3_120 | 136.00 | 345.60 | 31.27 | 1.61 |
-| FOODS_3_148 | 28.00 | 39.40 | 2.56 | 0.64 |
-| FOODS_3_252 | 301.00 | 269.30 | 8.64 | 0.20 |
-| FOODS_3_282 | 135.00 | 147.30 | 2.24 | 0.12 |
-| FOODS_3_351 | 55.00 | 73.40 | 4.44 | 0.57 |
-| FOODS_3_455 | 29.00 | 59.30 | 4.33 | 1.05 |
-| FOODS_3_519 | 118.00 | 141.50 | 7.08 | 0.42 |
-| FOODS_3_586 | 238.00 | 271.10 | 7.21 | 0.21 |
-| FOODS_3_587 | 238.00 | 221.90 | 3.49 | 0.10 |
-| FOODS_3_714 | 149.00 | 127.00 | 6.07 | 0.29 |
+| 2026-04-26 | 20 | 6.066 | 6.879 | 0.600 |
+| 2026-05-03 | 20 | 7.429 | 7.336 | 0.550 |
+| 2026-05-10 | 20 | 6.162 | 8.629 | 0.800 |
+| 2026-05-17 | 20 | 6.971 | 9.121 | 0.700 |
 
-## 2. Demand-shock forecast robustness
+### 1b. Latest week (dashboard view)
 
-Perturb the last seven observed history days, rerun the full agent pipeline, and score its next-seven-day forecast against untouched real holdout actuals. Holdout actuals are not passed to agents.
+One week, 140 product-days: too small to rank models alone.
 
-Evaluated 3 items across 9 item-scenarios. Positive MAE change means the shock-conditioned forecast performed worse than the same item's unmodified-history baseline.
-
-|  | history_shock_factor | model | mae | rmse | wape | risk_signal_detected | risk_level | mae_change_vs_baseline_pct |
-|---|---|---|---|---|---|---|---|---|
-| ('FOODS_3_064', 'baseline') | 1.000 | arima | 4.876 | 7.304 | 0.175 | False | LOW | 0.000 |
-| ('FOODS_3_064', 'spike_2x') | 2.000 | arima | 15.377 | 17.098 | 0.552 | True | HIGH | 215.340 |
-| ('FOODS_3_064', 'drop_50pct') | 0.500 | arima | 7.628 | 9.380 | 0.274 | True | HIGH | 56.440 |
-| ('FOODS_3_090', 'baseline') | 1.000 | prophet | 20.645 | 25.628 | 0.373 | False | MEDIUM | 0.000 |
-| ('FOODS_3_090', 'spike_2x') | 2.000 | prophet | 37.971 | 44.689 | 0.687 | True | HIGH | 83.920 |
-| ('FOODS_3_090', 'drop_50pct') | 0.500 | ensemble | 21.352 | 29.841 | 0.386 | True | HIGH | 3.420 |
-| ('FOODS_3_120', 'baseline') | 1.000 | arima | 31.272 | 38.784 | 1.610 | False | MEDIUM | 0.000 |
-| ('FOODS_3_120', 'spike_2x') | 2.000 | ensemble | 57.220 | 62.777 | 2.945 | True | HIGH | 82.980 |
-| ('FOODS_3_120', 'drop_50pct') | 0.500 | arima | 21.381 | 26.750 | 1.101 | True | HIGH | -31.630 |
-
-## 3. Inventory policy simulation
-
-Replay of the last 56 days of actual demand, all items, same starting stock and lead time for both policies. Unmet demand is lost.
-
-* **Agentic** - weekly refit of the selected model; safety stock / reorder point / order-up-to policy with the Risk Agent uncertainty multiplier.
-* **Naive** - fixed reorder rule based on average sales.
-
-|  | stockout_days | lost_units | fill_rate | avg_inventory | n_orders |
+|  | mae | rmse | mape | wape | n |
 |---|---|---|---|---|---|
-| agentic | 8.000 | 130.200 | 0.992 | 2085.300 | 83.000 |
-| naive | 51.000 | 1590.800 | 0.905 | 2379.800 | 48.000 |
+| ensemble | 7.461 | 11.777 | 0.823 | 0.355 | 140 |
+| agent_selected | 7.547 | 12.312 | 0.857 | 0.359 | 140 |
+| prophet | 7.592 | 12.016 | 0.782 | 0.361 | 140 |
+| arima | 7.908 | 12.478 | 0.894 | 0.376 | 140 |
+| seasonal_naive | 8.950 | 15.350 | 0.799 | 0.426 | 140 |
 
-Agentic policy: **8 stockout days vs 51**, fill rate **99.2% vs 90.5%**.
+## 2. Demand shocks
 
-| item_id | model | stockout_days_agentic | stockout_days_naive | fill_rate_agentic | fill_rate_naive | avg_inv_agentic | avg_inv_naive | orders_agentic | orders_naive |
+Recent history is scaled up or down to mimic a sudden demand change; the forecast is then scored on real sales and compared with the unshocked run.
+
+| scenario | mean_mae_change_pct | risk_detected_share |
+|---|---|---|
+| baseline | 0.00 | 0.00 |
+| drop_50pct | -3.39 | 1.00 |
+| spike_2x | 116.72 | 1.00 |
+
+## 3. Inventory simulation
+
+The last 56 days of real demand are replayed with the same starting stock. **Agentic:** the agents' safety stock and reorder policy, with the model, demand error and risk factor estimated only from data before the window and the forecast refit weekly on the sales known at each review date. **Naive:** a fixed reorder rule based on the average sales before the window. Unmet demand is lost.
+
+|  | stockout_days | lost_units | fill_rate | avg_inventory | n_orders | holding_cost | ordering_cost | lost_sales_cost | total_cost |
 |---|---|---|---|---|---|---|---|---|---|
-| FOODS_3_064 | arima | 0 | 0 | 1.000 | 1.000 | 136.300 | 279.400 | 7 | 5 |
-| FOODS_3_090 | prophet | 1 | 7 | 0.992 | 0.923 | 357.600 | 361.500 | 8 | 4 |
-| FOODS_3_120 | arima | 2 | 16 | 0.976 | 0.647 | 438.000 | 124.800 | 6 | 4 |
-| FOODS_3_148 | arima | 0 | 0 | 1.000 | 1.000 | 54.100 | 79.000 | 5 | 4 |
-| FOODS_3_252 | arima | 0 | 0 | 1.000 | 1.000 | 204.200 | 279.100 | 7 | 5 |
-| FOODS_3_282 | arima | 2 | 8 | 0.978 | 0.907 | 155.000 | 129.800 | 6 | 4 |
-| FOODS_3_351 | arima | 0 | 0 | 1.000 | 1.000 | 65.800 | 122.400 | 5 | 4 |
-| FOODS_3_455 | arima | 1 | 0 | 0.997 | 1.000 | 51.700 | 107.200 | 7 | 4 |
-| FOODS_3_519 | ensemble | 1 | 12 | 0.979 | 0.597 | 84.000 | 40.100 | 12 | 4 |
-| FOODS_3_586 | arima | 0 | 0 | 1.000 | 1.000 | 204.400 | 358.300 | 7 | 4 |
-| FOODS_3_587 | arima | 1 | 0 | 0.995 | 1.000 | 157.600 | 378.400 | 6 | 3 |
-| FOODS_3_714 | arima | 0 | 8 | 1.000 | 0.847 | 176.600 | 119.800 | 7 | 3 |
+| agentic | 19.00 | 259.70 | 0.99 | 2876.50 | 141.00 | 145.65 | 3525.00 | 418.32 | 4088.96 |
+| naive | 75.00 | 2027.80 | 0.92 | 3657.00 | 80.00 | 151.28 | 2000.00 | 4142.86 | 6294.15 |
 
-## 4. Critic scenario evaluation
+Agentic: **19 stockout days vs 75**, fill rate **99.0% vs 91.8%**, 141 vs 80 orders.
 
-11 scenarios inject demand anomalies, data-quality problems and supply issues into real items and run the full LangGraph pipeline.
+Total cost over the window: **agentic 4,089 vs naive 6,294**. Cost = holding + 25.0 per order + lost units x unit cost x 1. Costs use simulated prices.
+
+The agentic policy is cheaper whenever a lost sale costs more than **0.41x unit cost**.
+
+## 4. Critic rule coverage test
+
+11 scenarios inject known problems (demand spikes, data gaps, supply issues) and run the full workflow. The same team wrote the rules and the scenarios, so this shows the rules work end to end, not how well they catch new kinds of problems.
 
 | Metric | Value |
 |---|---|
-| Detection recall | 100% |
-| Detection precision (accepted side effects excluded) | 100% |
-| Strict precision | 69% |
-| Verdict accuracy | 100% |
-| Grounding pass rate | 100% |
-| Risk Agent signals-only recall | 18% |
-
-| scenario | item_id | expected_flags | detected_flags | unexpected | action | verdict | verdict_ok |
-|---|---|---|---|---|---|---|---|
-| clean_baseline | FOODS_3_252 | - | - | - | HOLD | APPROVED | True |
-| demand_spike | FOODS_3_586 | risk:spike | risk:spike | - | HOLD | APPROVED | True |
-| demand_drop | FOODS_3_064 | risk:drop | risk:drop | - | HOLD | APPROVED | True |
-| data_gaps | FOODS_3_714 | data_quality | data_quality | - | HOLD | APPROVED_WITH_WARNINGS | True |
-| noisy_history | FOODS_3_252 | forecast_accuracy | forecast_accuracy | - | HOLD | APPROVED_WITH_WARNINGS | True |
-| intermittent_item | FOODS_3_519 | forecast_accuracy, model_disagreement, revision | forecast_accuracy, high_stockout_probability, model_disagreement, revision, risk:spike | - | EXPEDITE | NEEDS_HUMAN_REVIEW | True |
-| long_lead_time | FOODS_3_282 | high_stockout_probability | excessive_order, high_stockout_probability | - | EXPEDITE | APPROVED_WITH_WARNINGS | True |
-| zero_stock | FOODS_3_587 | high_stockout_probability | high_stockout_probability, risk:spike | - | EXPEDITE | APPROVED_WITH_WARNINGS | True |
-| huge_moq | FOODS_3_455 | excessive_order | excessive_order, high_stockout_probability | - | EXPEDITE | APPROVED_WITH_WARNINGS | True |
-| late_open_order | FOODS_3_120 | stockout_before_open_order | stockout_before_open_order | - | HOLD | NEEDS_HUMAN_REVIEW | True |
-| overstocked | FOODS_3_090 | - | - | - | HOLD | APPROVED | True |
+| Problems caught | 100% |
+| Correct verdict | 100% |
+| LLM explanations passing the fact check | 82% |
+| Caught by Risk Agent signals alone | 18% |
 
 ## Limitations
 
-* Shock evaluation perturbs the final seven observed history days; it tests forecast response to a recent regime change, not the ability to predict an unknowable future shock.
-* The shock suite uses up to three demo items and one real seven-day holdout window; results are indicative, not statistically conclusive.
-* M5 records sales, not latent demand. Inventory positions, lead times, MOQs and costs are simulated because M5 has no inventory data.
-* One store and one category are represented in this capstone evaluation.
+* One store, one category, 20 products, a few consecutive weeks.
+* Stock levels, lead times and costs are simulated; M5 records sales, not true demand.
+* The backtest used for model choice selects the ARIMA order on the full history, which slightly flatters ARIMA there (the rolling hold-out above is not affected).
+* No look-ahead: hold-out and simulation forecasts use only data before each forecast date, with the last known price carried forward.

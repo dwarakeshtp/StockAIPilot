@@ -1,7 +1,7 @@
 """Human-in-the-loop decisions on Critic recommendations.
 
-Validation lives in :func:`build_decision`; persistence is either the SQL
-:class:`src.db.stores.SQLDecisionStore` (API) or the JSONL :class:`DecisionStore`.
+Validation lives in :func:`build_decision`; persistence is the SQL
+:class:`src.db.stores.SQLDecisionStore` used by the API.
 """
 
 from __future__ import annotations
@@ -9,13 +9,11 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import StrEnum
-from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from src.agents.schemas import InventoryAction, PipelineResult
 from src.utils.ids import utc_now
-from src.utils.io import append_jsonl, read_jsonl
 
 DEFAULT_APPROVAL_REASON = "Approved as recommended"
 MIN_REASON_LENGTH = 3
@@ -93,35 +91,3 @@ def build_decision(
     except ValidationError as exc:
         messages = [e["msg"].removeprefix("Value error, ") for e in exc.errors()]
         raise ValueError(" ".join(messages)) from None
-
-
-class DecisionStore:
-    """Append-only JSONL store of planner decisions (file-based alternative to SQL)."""
-
-    def __init__(self, path: Path) -> None:
-        self.path = path
-
-    def record(
-        self,
-        result: PipelineResult,
-        decision: DecisionType,
-        reason: str = "",
-        final_qty: int | None = None,
-        reviewer: str = "planner",
-    ) -> Decision:
-        """Validate and persist a decision for ``result``.
-
-        Raises:
-            ValueError: with a plain-language message when the decision is invalid.
-        """
-        entry = build_decision(result, decision, reason, final_qty, reviewer)
-        append_jsonl(self.path, entry)
-        return entry
-
-    def load(self) -> list[Decision]:
-        """All recorded decisions (oldest first)."""
-        return [Decision.model_validate(r) for r in read_jsonl(self.path)]
-
-    def latest_by_item(self) -> dict[str, Decision]:
-        """Most recent decision per item."""
-        return {d.item_id: d for d in self.load()}

@@ -40,4 +40,4 @@ def test_missing_yaml_falls_back_to_defaults(tmp_path: Path) -> None:
 def test_ensure_output_dirs(settings: Settings) -> None:
     settings.ensure_output_dirs()
     assert settings.outputs.traces_dir.exists()
-    assert settings.outputs.runs_dir.exists()
+    assert settings.outputs.evaluation_dir.exists()

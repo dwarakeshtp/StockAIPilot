@@ -135,6 +135,7 @@ def test_pipeline_sets_narratives_in_result(settings, repository) -> None:
     assert result.forecast.narrative == "Forecast text."
     assert result.risk.narrative == "Risk text."
     assert result.inventory.narrative == "Inventory text."
-    assert result.critic.explanation_source == "llm:fake"
-    critic_step = next(t for t in result.trace if t.node == "critic")
-    assert critic_step.llm_provider == "fake"
+    # The explanation never states the action, so it falls back to the template while
+    # the grounded narratives from the same call are kept.
+    assert result.critic.explanation_source == "template"
+    assert any("recommended action" in step for step in result.critic.reasoning)

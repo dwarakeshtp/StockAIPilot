@@ -89,7 +89,7 @@ def _make_nodes(deps: PipelineDependencies,
         item = state["item_id"]
         product = deps.repository.product(item)
         return {
-            "product_name": None if product.name == item else product.name,
+            "product_name": product.name if product.is_named else None,
             "department": product.department,
             "raw_sales": deps.repository.item_sales(item),
             "params": deps.repository.item_inventory_params(item),
@@ -155,7 +155,8 @@ def _make_nodes(deps: PipelineDependencies,
             lambda s: {**item(s), "revision": (s.get("revision_request").hint.value
                                                if s.get("revision_request") else None)},
             lambda u: {**summarise_model(u["forecast"], ("model_used", "model_agreement_pct",
-                                                         "skill_vs_naive", "selected_metrics")),
+                                                         "skill_vs_naive", "selected_metrics",
+                                                         "revision_declined")),
                        "forecast_total": round(u["forecast"].total_forecast, 1)},
             deps.forecast_agent),
         "risk": traced_node(

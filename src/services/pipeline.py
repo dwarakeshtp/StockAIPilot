@@ -10,16 +10,15 @@ import pandas as pd
 
 from src.agents.inventory_agent import SUPPORTED_OVERRIDES
 from src.agents.llm_client import LLMClient
-from src.agents.schemas import InventoryAction, PipelineResult
+from src.agents.schemas import PipelineResult
 from src.config.settings import Settings
 from src.data.cleaning import clean_item_sales
 from src.db.repository import SQLiteRepository
-from src.db.stores import RUN_KIND_PIPELINE, RUN_KIND_WHAT_IF, RunStore, SQLDecisionStore
+from src.db.stores import RUN_KIND_PIPELINE, RunStore, SQLDecisionStore
 from src.orchestration.decisions import DecisionType
 from src.orchestration.parallel import ItemCallback
 from src.orchestration.runner import PipelineRunner
 
-ORDER_ACTIONS = {InventoryAction.REORDER, InventoryAction.EXPEDITE}
 T = TypeVar("T")
 
 
@@ -165,10 +164,6 @@ class PipelineService:
         self.run_store.save(result)
         return result
 
-    def latest_what_if(self, item_id: str) -> PipelineResult | None:
-        """Most recent what-if re-plan of an item."""
-        return self.latest([item_id], kind=RUN_KIND_WHAT_IF).get(item_id)
-
     def recommendations(self, item_ids: list[str] | None = None) -> list[dict[str, Any]]:
         """Flat recommendation rows (latest run + product + latest decision)."""
         decisions = self.decision_store.latest_by_item()
@@ -195,15 +190,23 @@ class PipelineService:
         return rows
 
     def po_draft(self) -> list[dict[str, Any]]:
-        """Purchase-order lines from the latest non-rejected decisions with quantity > 0."""
+        """Purchase-order lines from approved or modified decisions with quantity > 0.
+
+        Only decisions on the *current* recommendation count (same rule as
+        :meth:`recommendations`): once an item is re-run, a decision on the older
+        run is superseded and its quantity must not reach the purchase order.
+        Unit costs come from the run the planner actually decided on.
+        """
         latest = self.latest()
         lines = []
         for d in self.decision_store.latest_by_item().values():
             if d.decision == DecisionType.REJECTED or d.final_qty <= 0:
                 continue
-            product = self.repository.product(d.item_id)
             run = latest.get(d.item_id)
-            unit_cost = run.inventory.params.unit_cost if run else None
+            if run is None or run.run_id != d.run_id:
+                continue
+            product = self.repository.product(d.item_id)
+            unit_cost = run.inventory.params.unit_cost
             lines.append({
                 "item_id": d.item_id, "product": product.name, "department": product.department,
                 "quantity": d.final_qty, "unit_cost": unit_cost,
