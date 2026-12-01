@@ -1,6 +1,6 @@
 # Evaluation Report
 
-_Generated 2026-11-30T18:07:26 UTC on 20 products. Regenerate with `python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._
+_Generated 2026-11-30 23:37:26 IST on 20 products. Regenerate with `python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._
 
 ## 1. Forecast accuracy
 

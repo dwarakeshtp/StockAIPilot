@@ -10,8 +10,8 @@ import streamlit as st
 
 from dashboard.components.api_client import ApiError
 from dashboard.components.cards import page_hero, reason_card
-from dashboard.components.formatting import model_label
 from dashboard.components.copilot import render_copilot
+from dashboard.components.formatting import model_label
 from dashboard.components.state import (
     ITEM_KEY,
     api,
@@ -20,6 +20,7 @@ from dashboard.components.state import (
     selected_result,
 )
 from src.orchestration.decisions import DecisionType
+from src.utils.clock import fmt_ist
 
 VERDICT_ORDER = {"NEEDS_HUMAN_REVIEW": 0, "APPROVED_WITH_WARNINGS": 1, "APPROVED": 2}
 FLASH_KEY = "inbox_flash"
@@ -402,7 +403,7 @@ st.markdown('<div class="ra-title">Decision history</div>'
 if history:
     df = pd.DataFrame([d.model_dump(mode="json") for d in history])
     df["product"] = df["item_id"].map(lambda i: get_product(i).name)
-    df["decided_at"] = pd.to_datetime(df["decided_at"]).dt.strftime("%Y-%m-%d %H:%M")
+    df["decided_at"] = df["decided_at"].map(lambda t: fmt_ist(t, suffix=False))
     df["recommended"] = df["recommended_action"] + " " + df["recommended_qty"].astype(str)
     df["decision"] = df["decision"].map(lambda v: f"{DECISION_ICONS.get(v, '')} {v.title()}")
     st.dataframe(
@@ -410,7 +411,7 @@ if history:
         column_order=["decided_at", "product", "recommended", "decision", "final_qty",
                       "reason", "reviewer"],
         column_config={
-            "decided_at": st.column_config.TextColumn("Decided (UTC)"),
+            "decided_at": st.column_config.TextColumn("Decided (IST)"),
             "product": st.column_config.TextColumn("Product"),
             "recommended": st.column_config.TextColumn("AI recommended"),
             "decision": st.column_config.TextColumn("Decision"),

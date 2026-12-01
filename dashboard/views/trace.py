@@ -12,6 +12,7 @@ import streamlit as st
 from dashboard.components.cards import page_hero, reason_card
 from dashboard.components.charts import AGENT_STYLES, format_duration, trace_timeline_figure
 from dashboard.components.state import get_product, selected_result, what_if_results
+from src.utils.clock import fmt_ist
 
 TRACE_DIR = Path("outputs/traces")
 
@@ -160,7 +161,7 @@ llm_steps = [e for e in trace if e.llm_provider]
 st.markdown(
     '<div class="tr-chips">'
     f'<span class="tr-chip">Run <code>{html.escape(run.run_id)}</code></span>'
-    f'<span class="tr-chip">Created <b>{run.created_at:%Y-%m-%d %H:%M}</b> UTC</span>'
+    f'<span class="tr-chip">Created <b>{fmt_ist(run.created_at, suffix=False)}</b> IST</span>'
     f'<span class="tr-chip">Forecast revisions <b>{run.revision_count}</b></span>'
     f'<span class="tr-chip">LLM <b>{html.escape(llm_steps[0].llm_provider) if llm_steps else "template only"}</b></span>'
     '</div>', unsafe_allow_html=True)
@@ -265,7 +266,8 @@ for entry in trace:
                 reason_card("Reasoning trace", entry.reasoning)
             if entry.error:
                 st.error(entry.error)
-        st.caption(f"Started {entry.started_at} · Finished {entry.finished_at}")
+        st.caption(f"Started {fmt_ist(entry.started_at, '%Y-%m-%d %H:%M:%S')} · "
+                   f"Finished {fmt_ist(entry.finished_at, '%H:%M:%S')}")
 
 st.markdown("")
 st.markdown('<div class="tr-section">Previous traces</div><div class="tr-note">Browse locally persisted trace records from earlier executions.</div>', unsafe_allow_html=True)

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -17,6 +16,7 @@ from dashboard.components.state import (
     results,
     selected_item,
 )
+from src.utils.clock import fmt_ist, now_ist
 
 BLUE, PURPLE, GREEN = "#2874F0", "#9559E8", "#18A96B"
 AMBER, RED, INK, MUTED, BORDER = "#C57B13", "#EF5757", "#111C31", "#52647B", "#E5EAF2"
@@ -323,7 +323,7 @@ def _status_panel(run_map: dict) -> None:
             f'<span class="sp-wf-pill">{pill}</span></div>'
         )
     st.markdown(f'<div class="sp-wf">{rows}</div>', unsafe_allow_html=True)
-    st.caption(f"Latest run · {latest.created_at:%d %b %Y, %I:%M %p}")
+    st.caption(f"Latest run · {fmt_ist(latest.created_at, '%d %b %Y, %I:%M %p')}")
 
 
 def _badge(text: str, css_class: str) -> str:
@@ -418,7 +418,7 @@ def _recommended_actions_table(recommendations: list[dict]) -> None:
     )
 
 
-now = datetime.now().astimezone()
+now = now_ist()
 greeting = "Good morning" if now.hour < 12 else "Good afternoon" if now.hour < 17 else "Good evening"
 head_col, filter_col = st.columns([4, 1.15], vertical_alignment="center")
 with head_col:

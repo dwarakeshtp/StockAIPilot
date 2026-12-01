@@ -9,6 +9,7 @@ import streamlit as st
 
 from dashboard.components.cards import MODEL_NAMES, page_hero, pretty_table
 from dashboard.components.state import api, get_product, results
+from src.utils.clock import fmt_ist
 
 st.markdown("""
 <style>
@@ -312,7 +313,7 @@ _kpi(kpis[3], "✧", "Average confidence",
      "#d97706", "#fff4e5")
 
 if ev:
-    generated = str(ev.get("generated_at", ""))[:19].replace("T", " ")
+    generated = fmt_ist(ev.get("generated_at")) if ev.get("generated_at") else ""
     st.markdown(
         f'<div class="sp-insights-snapshot">🗂 Evaluation snapshot <b>{generated or "Timestamp not provided"}</b>'
         f' · Source <b>{ev.get("data_source", "not reported")}</b></div>',

@@ -5,6 +5,7 @@ from __future__ import annotations
 from src.db.stores import RunStore, SQLDecisionStore
 from src.orchestration.decisions import Decision, DecisionType
 from src.services.pipeline import UnknownRunError
+from src.utils.clock import fmt_ist
 
 
 class DuplicateDecisionError(ValueError):
@@ -36,7 +37,7 @@ class DecisionService:
         if existing is not None:
             raise DuplicateDecisionError(
                 f"This recommendation was already {existing.decision.value} by "
-                f"{existing.reviewer} at {existing.decided_at:%Y-%m-%d %H:%M} UTC. "
+                f"{existing.reviewer} at {fmt_ist(existing.decided_at)}. "
                 "Re-run the item to get a new recommendation to decide on.")
         return self.store.record(result, decision, reason, final_qty=final_qty,
                                  reviewer=reviewer or "planner")

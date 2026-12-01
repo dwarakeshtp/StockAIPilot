@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import pandas as pd
 
+from src.utils.clock import fmt_ist
+
 
 def _table(df: pd.DataFrame, floatfmt: str = ".3f") -> str:
     """Markdown table without the optional tabulate dependency."""
@@ -54,7 +56,7 @@ def render_report(summary: dict) -> str:
     """
     lines = [
         "# Evaluation Report", "",
-        f"_Generated {str(summary.get('generated_at', ''))[:19]} UTC on "
+        f"_Generated {fmt_ist(summary.get('generated_at'), '%Y-%m-%d %H:%M:%S')} on "
         f"{summary.get('n_items')} products. Regenerate with "
         "`python scripts/run_evaluation.py`; per-item detail is in `outputs/evaluation/`._", "",
         "## 1. Forecast accuracy", "",
