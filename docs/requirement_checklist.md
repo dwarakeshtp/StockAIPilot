@@ -15,7 +15,7 @@
 | Risk Agent: confidence, anomalies, risk score | ✅ | `risk_agent.py`, `confidence.py`, `anomaly.py` |
 | Inventory Agent: safety stock, reorder quantity, stockout risk | ✅ | `inventory_agent.py`, `src/inventory/` |
 | Critic Agent: validate, summarise, explain | ✅ | `critic_agent.py`, 14 rules in `validation_rules.py` |
-| Agent workflow, reasoning logs, saved outputs | ✅ | LangGraph (`src/orchestration/`), traces, SQLite |
+| Agent workflow, reasoning logs, saved outputs | ✅ | LangGraph (`src/orchestration/`), traces ([sample](sample_trace.json)), SQLite |
 | **ML** | | |
 | Baseline model | ✅ | Seasonal-naive |
 | Forecast evaluation (MAE, RMSE) | ✅ | `src/evaluation/metrics.py` |

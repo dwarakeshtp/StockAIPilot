@@ -1,0 +1,355 @@
+{
+  "run_id": "run-20261201T013515-35e70f",
+  "item_id": "FOODS_3_519",
+  "created_at": "2026-12-01T01:35:40.382669+00:00",
+  "data_source": "sqlite:m5_raw",
+  "revision_count": 1,
+  "overrides": {},
+  "final_verdict": "NEEDS_HUMAN_REVIEW",
+  "recommendation": {
+    "item_id": "FOODS_3_519",
+    "action": "EXPEDITE",
+    "quantity": 312,
+    "order_value": 202.8,
+    "risk_level": "HIGH",
+    "confidence_score": 40.0,
+    "headline": "EXPEDITE 312 units of Hass Avocado (FOODS_3_519)",
+    "rationale": "Inventory position 135 vs reorder point 294: replenishment needed to reach the order-up-to level (lead time 8 days). Without action, stock runs out on 2026-05-31.",
+    "key_risks": [
+      "Backtest WAPE 62% exceeds the 60% threshold; forecast is unreliable.",
+      "ARIMA and Prophet disagree by 70% on 7-day demand.",
+      "Selected model is 4% worse than seasonal-naive in backtest (MAE).",
+      "Order of 312 units (>14 days of demand) relies on a low-confidence forecast (40/100).",
+      "Stockout probability before replenishment is 63%; act promptly.",
+      "Recent demand spike (1.79x baseline)."
+    ],
+    "requires_human_review": true
+  },
+  "steps": [
+    {
+      "step": 1,
+      "node": "ingest",
+      "agent": "data_pipeline",
+      "started_at": "2026-12-01T01:35:15.868541Z",
+      "finished_at": "2026-12-01T01:35:15.887450Z",
+      "duration_ms": 18.9,
+      "status": "success",
+      "input_summary": {
+        "item_id": "FOODS_3_519"
+      },
+      "output_summary": {
+        "rows": 730,
+        "source": "sqlite:m5_raw",
+        "params_simulated": true
+      },
+      "reasoning": [],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "clean",
+      "agent": "data_pipeline",
+      "started_at": "2026-12-01T01:35:15.889707Z",
+      "finished_at": "2026-12-01T01:35:15.913832Z",
+      "duration_ms": 24.0,
+      "status": "success",
+      "input_summary": {
+        "rows_in": 730
+      },
+      "output_summary": {
+        "rows_out": 730,
+        "score": 0.877,
+        "suspected_stockout_days": 34,
+        "missing_dates": 0
+      },
+      "reasoning": [],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "features",
+      "agent": "data_pipeline",
+      "started_at": "2026-12-01T01:35:15.915181Z",
+      "finished_at": "2026-12-01T01:35:15.939740Z",
+      "duration_ms": 24.5,
+      "status": "success",
+      "input_summary": {
+        "rows": 730
+      },
+      "output_summary": {
+        "feature_columns": 24,
+        "future_days": 7,
+        "holidays": 59
+      },
+      "reasoning": [],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 4,
+      "node": "forecast",
+      "agent": "forecast_agent",
+      "started_at": "2026-12-01T01:35:15.941557Z",
+      "finished_at": "2026-12-01T01:35:26.207284Z",
+      "duration_ms": 10265.7,
+      "status": "success",
+      "input_summary": {
+        "item_id": "FOODS_3_519",
+        "revision": null
+      },
+      "output_summary": {
+        "model_used": "arima",
+        "model_agreement_pct": 0.3043,
+        "skill_vs_naive": -0.0571,
+        "selected_metrics": {
+          "mae": 11.3264,
+          "rmse": 16.2562,
+          "mape": 0.5149,
+          "wape": 0.6305,
+          "n": 28
+        },
+        "revision_declined": false,
+        "forecast_total": 191.5
+      },
+      "reasoning": [
+        "ARIMA order selected by AIC: (1, 0, 1) x (1, 0, 1)[7].",
+        "Backtest MAE: seasonal_naive=10.71, arima=11.33, prophet=11.33, ensemble=11.13",
+        "Selected arima (lowest backtest MAE among ARIMA/Prophet).",
+        "7-day totals: ARIMA=191.5, Prophet=92.6 (agreement 30%).",
+        "Skill vs seasonal-naive (MAE): -6%."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 5,
+      "node": "risk",
+      "agent": "risk_agent",
+      "started_at": "2026-12-01T01:35:26.209491Z",
+      "finished_at": "2026-12-01T01:35:26.222913Z",
+      "duration_ms": 13.4,
+      "status": "success",
+      "input_summary": {
+        "model_used": "arima",
+        "data_quality": 0.877
+      },
+      "output_summary": {
+        "confidence_score": 41.4,
+        "risk_level": "HIGH",
+        "recent_anomaly_count": 2,
+        "spike_detected": true,
+        "uncertainty_multiplier": 1.4
+      },
+      "reasoning": [
+        "Confidence components (0-1): accuracy=0.37, precision=0.73, agreement=0.30, data_quality=0.88",
+        "Confidence score 41.4/100 (thresholds: HIGH<45, LOW>=70).",
+        "4 anomalies in last 90 days, 2 in last 14 days.",
+        "Recent 7-day demand is 1.79x the prior 28-day baseline.",
+        "Risk escalated one level due to recent demand spike.",
+        "Risk level HIGH: demand std inflated x1.4 for safety-stock sizing."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 6,
+      "node": "inventory",
+      "agent": "inventory_agent",
+      "started_at": "2026-12-01T01:35:26.224012Z",
+      "finished_at": "2026-12-01T01:35:26.224944Z",
+      "duration_ms": 0.9,
+      "status": "success",
+      "input_summary": {
+        "mean_daily_demand": 27.35,
+        "risk_level": "HIGH",
+        "overrides": {}
+      },
+      "output_summary": {
+        "action": "EXPEDITE",
+        "reorder_qty": 432,
+        "safety_stock": 149.0,
+        "reorder_point": 367.82,
+        "inventory_position": 135.0,
+        "stockout_probability": 0.8226
+      },
+      "reasoning": [
+        "Mean daily demand 27.4 (7-day forecast, x1 what-if multiplier).",
+        "Demand std 16.26 (backtest RMSE) x1.4 risk multiplier = 22.76.",
+        "Service level 95% -> z = 1.64; lead time 8d (std 2.33d).",
+        "Safety stock 149.0; reorder point 367.8; inventory position 135 (135 on hand + 0 on order).",
+        "Probability of stockout before replenishment: 82%; days of cover 4.9.",
+        "Projected stockout on 2026-05-30 (day 6) without a new order.",
+        "Action EXPEDITE: order 432 units (pack 24, MOQ 48)."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 7,
+      "node": "critic",
+      "agent": "critic_agent",
+      "started_at": "2026-12-01T01:35:26.225735Z",
+      "finished_at": "2026-12-01T01:35:26.226306Z",
+      "duration_ms": 0.6,
+      "status": "success",
+      "input_summary": {
+        "revision_count": 0
+      },
+      "output_summary": {
+        "verdict": "NEEDS_REVISION",
+        "explanation_source": "template",
+        "grounding_passed": true,
+        "issues": 6,
+        "revision": "USE_ENSEMBLE"
+      },
+      "reasoning": [
+        "Ran 14 validation rules: 0 critical, 5 warnings, 1 info.",
+        "[WARNING] forecast_accuracy: Backtest WAPE 63% exceeds the 60% threshold; forecast is unreliable.",
+        "[WARNING] model_disagreement: ARIMA and Prophet disagree by 70% on 7-day demand.",
+        "[WARNING] no_skill_vs_naive: Selected model is 6% worse than seasonal-naive in backtest (MAE).",
+        "[WARNING] low_confidence_large_order: Order of 432 units (>14 days of demand) relies on a low-confidence forecast (41/100).",
+        "[WARNING] high_stockout_probability: Stockout probability before replenishment is 82%; act promptly.",
+        "[INFO] simulated_inputs: On-hand stock, open orders and lead times are simulated for this POC.",
+        "Verdict: NEEDS_REVISION -> asking Forecast Agent to USE_ENSEMBLE.",
+        "Explanation source: template",
+        "Fallback detail: Template used while the Forecast Agent revision is requested."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "forecast",
+      "agent": "forecast_agent",
+      "started_at": "2026-12-01T01:35:26.227669Z",
+      "finished_at": "2026-12-01T01:35:26.234277Z",
+      "duration_ms": 6.6,
+      "status": "success",
+      "input_summary": {
+        "item_id": "FOODS_3_519",
+        "revision": "USE_ENSEMBLE"
+      },
+      "output_summary": {
+        "model_used": "ensemble",
+        "model_agreement_pct": 0.3043,
+        "skill_vs_naive": -0.0392,
+        "selected_metrics": {
+          "mae": 11.1345,
+          "rmse": 16.3071,
+          "mape": 0.5271,
+          "wape": 0.6198,
+          "n": 28
+        },
+        "revision_declined": false,
+        "forecast_total": 142.1
+      },
+      "reasoning": [
+        "ARIMA order selected by AIC: (1, 0, 1) x (1, 0, 1)[7].",
+        "Backtest MAE: seasonal_naive=10.71, arima=11.33, prophet=11.33, ensemble=11.13",
+        "Critic requested ensemble: Backtest WAPE 63% exceeds the 60% threshold; forecast is unreliable. Accepted (ensemble backtest MAE 11.13 vs arima 11.33).",
+        "7-day totals: ARIMA=191.5, Prophet=92.6 (agreement 30%).",
+        "Skill vs seasonal-naive (MAE): -4%."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 9,
+      "node": "risk",
+      "agent": "risk_agent",
+      "started_at": "2026-12-01T01:35:26.235892Z",
+      "finished_at": "2026-12-01T01:35:26.246361Z",
+      "duration_ms": 10.4,
+      "status": "success",
+      "input_summary": {
+        "model_used": "ensemble",
+        "data_quality": 0.877
+      },
+      "output_summary": {
+        "confidence_score": 40.0,
+        "risk_level": "HIGH",
+        "recent_anomaly_count": 2,
+        "spike_detected": true,
+        "uncertainty_multiplier": 1.4
+      },
+      "reasoning": [
+        "Confidence components (0-1): accuracy=0.38, precision=0.66, agreement=0.30, data_quality=0.88",
+        "Confidence score 40.0/100 (thresholds: HIGH<45, LOW>=70).",
+        "4 anomalies in last 90 days, 2 in last 14 days.",
+        "Recent 7-day demand is 1.79x the prior 28-day baseline.",
+        "Risk escalated one level due to recent demand spike.",
+        "Risk level HIGH: demand std inflated x1.4 for safety-stock sizing."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 10,
+      "node": "inventory",
+      "agent": "inventory_agent",
+      "started_at": "2026-12-01T01:35:26.248436Z",
+      "finished_at": "2026-12-01T01:35:26.250189Z",
+      "duration_ms": 1.7,
+      "status": "success",
+      "input_summary": {
+        "mean_daily_demand": 20.29,
+        "risk_level": "HIGH",
+        "overrides": {}
+      },
+      "output_summary": {
+        "action": "EXPEDITE",
+        "reorder_qty": 312,
+        "safety_stock": 131.65,
+        "reorder_point": 294.0,
+        "inventory_position": 135.0,
+        "stockout_probability": 0.6337
+      },
+      "reasoning": [
+        "Mean daily demand 20.3 (7-day forecast, x1 what-if multiplier).",
+        "Demand std 16.31 (backtest RMSE) x1.4 risk multiplier = 22.83.",
+        "Service level 95% -> z = 1.64; lead time 8d (std 2.33d).",
+        "Safety stock 131.6; reorder point 294.0; inventory position 135 (135 on hand + 0 on order).",
+        "Probability of stockout before replenishment: 63%; days of cover 6.7.",
+        "Projected stockout on 2026-05-31 (day 7) without a new order.",
+        "Action EXPEDITE: order 312 units (pack 24, MOQ 48)."
+      ],
+      "llm_provider": null,
+      "error": null
+    },
+    {
+      "step": 11,
+      "node": "critic",
+      "agent": "critic_agent",
+      "started_at": "2026-12-01T01:35:26.251647Z",
+      "finished_at": "2026-12-01T01:35:40.381306Z",
+      "duration_ms": 14129.6,
+      "status": "success",
+      "input_summary": {
+        "revision_count": 1
+      },
+      "output_summary": {
+        "verdict": "NEEDS_HUMAN_REVIEW",
+        "explanation_source": "template",
+        "grounding_passed": false,
+        "issues": 6,
+        "revision": null
+      },
+      "reasoning": [
+        "Ran 14 validation rules: 0 critical, 5 warnings, 1 info.",
+        "[WARNING] forecast_accuracy: Backtest WAPE 62% exceeds the 60% threshold; forecast is unreliable.",
+        "[WARNING] model_disagreement: ARIMA and Prophet disagree by 70% on 7-day demand.",
+        "[WARNING] no_skill_vs_naive: Selected model is 4% worse than seasonal-naive in backtest (MAE).",
+        "[WARNING] low_confidence_large_order: Order of 312 units (>14 days of demand) relies on a low-confidence forecast (40/100).",
+        "[WARNING] high_stockout_probability: Stockout probability before replenishment is 63%; act promptly.",
+        "[INFO] simulated_inputs: On-hand stock, open orders and lead times are simulated for this POC.",
+        "Verdict: NEEDS_HUMAN_REVIEW.",
+        "Explanation source: template",
+        "Fallback detail: LLM explanation rejected because it does not state the recommended action EXPEDITE; template used."
+      ],
+      "llm_provider": null,
+      "error": null
+    }
+  ]
+}

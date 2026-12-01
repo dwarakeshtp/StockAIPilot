@@ -39,6 +39,8 @@ flowchart LR
 
 * Each step is traced (inputs, outputs, reasoning, timing) to `outputs/traces/<run_id>.json`
   and shown on the Execution Trace page. If a step fails, the partial trace is still saved.
+  Example: [sample_trace.json](sample_trace.json), a real run for Hass Avocado where the
+  Critic sent the forecast back once (11 steps).
 * **What-if** reuses the stored forecast and risk, and re-runs only `inventory -> critic`
   with new assumptions.
 * **Batches** of 4 or more products run in parallel worker processes.

@@ -204,6 +204,7 @@ frequent orders. Stock levels and costs are simulated.
 [Evaluation](docs/evaluation_report.md) · [Final report (PDF)](docs/report/StockPilot_AI_Final_Report.pdf) ·
 [Slides](docs/presentation/StockPilot_AI_Presentation.pptx) ·
 [Demo script and qualitative review](docs/demo_script.md) · [Requirements](docs/requirement_checklist.md) ·
+[Sample agent trace](docs/sample_trace.json) ·
 [Capstone report (PDF)](docs/report/StockPilot_AI_Final_Report.pdf) ·
 [Presentation (PDF)](docs/presentation/StockPilot_AI_Presentation.pdf) ·
 [Presentation (PowerPoint)](docs/presentation/StockPilot_AI_Presentation.pptx)
