@@ -37,4 +37,3 @@
 | Demand shock detection | ✅ | Spike / drop detection in the Risk Agent |
 | LLM-powered explanations | ✅ | OpenRouter / Cohere, fact-checked |
 | Planner Copilot (extra) | ✅ | `src/services/copilot.py` |
-| Weather data, multi-store | ⬜ | Future work |
