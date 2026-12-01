@@ -32,11 +32,12 @@ def system_info(services: Svc) -> SystemInfo:
     repo = services.repository
     meta = repo.meta
     start, end = repo.history_window
+    counts = repo.counts()  # COUNT(*) over every table: run it once
     return SystemInfo(
         data_source=repo.source, store_id=meta.get("store_id"), category=meta.get("category"),
-        loaded_at=meta.get("loaded_at"), items=repo.counts()["items"],
+        loaded_at=meta.get("loaded_at"), items=counts["items"],
         demo_items=repo.item_ids, history_start=start, history_end=end, forecast_origin=end,
-        horizon_days=services.settings.forecast.horizon, counts=repo.counts(),
+        horizon_days=services.settings.forecast.horizon, counts=counts,
         llm=services.pipeline.llm_description, database_url=services.settings.database.url,
     )
 

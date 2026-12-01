@@ -5,6 +5,9 @@ All data comes from the FastAPI backend through :mod:`dashboard.components.api_c
 from __future__ import annotations
 
 import html
+import importlib
+import logging
+import threading
 import time
 
 import pandas as pd
@@ -26,6 +29,39 @@ JOB_MAX_POLLS = 300  # 5 minutes; batches are capped at MAX_BATCH items
 # Largest batch the dashboard runs in one click (about 40 s with 4 workers). Bigger
 # batches belong to `POST /jobs` or scripts/run_pipeline.py, not a blocking UI call.
 MAX_BATCH = 50
+
+# Libraries the other pages need. Importing them takes a few seconds the first time in
+# a server process, so a background thread loads them while the first page is shown.
+_WARM_MODULES = (
+    "plotly.graph_objects",
+    "pandas.io.formats.style",  # styled tables; also pulls in matplotlib
+    "dashboard.components.charts",
+    "dashboard.components.copilot",
+    "src.orchestration.decisions",
+)
+_log = logging.getLogger(__name__)
+
+
+def _warm_up() -> None:
+    for name in _WARM_MODULES:
+        try:
+            importlib.import_module(name)
+        except Exception:  # noqa: BLE001 - warming is best effort
+            _log.warning("warm-up import failed: %s", name, exc_info=True)
+    try:  # Plotly loads each trace type's validators on first use.
+        import plotly.graph_objects as go
+        go.Figure([go.Scatter(x=[0], y=[0]), go.Bar(x=[0], y=[0]), go.Pie(values=[1]),
+                   go.Indicator(value=0)]).to_json()
+    except Exception:  # noqa: BLE001
+        _log.warning("warm-up figure failed", exc_info=True)
+
+
+@st.cache_resource(show_spinner=False)
+def start_warm_up() -> threading.Thread:
+    """Start the background import warm-up once per server process."""
+    thread = threading.Thread(target=_warm_up, name="dashboard-warm-up", daemon=True)
+    thread.start()
+    return thread
 
 
 def get_settings() -> Settings:
@@ -253,6 +289,7 @@ def _api_unavailable(exc: ApiError) -> None:
 
 def render_sidebar() -> None:
     """Compact controls with technical metadata available on demand."""
+    start_warm_up()
     try:
         info = system_info()
         demo = demo_items()
